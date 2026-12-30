@@ -408,6 +408,13 @@ struct AppConfig: Codable, Equatable {
         fps = try c.decodeIfPresent(Int.self, forKey: .fps) ?? d.fps
         brightness = try c.decodeIfPresent(Double.self, forKey: .brightness) ?? d.brightness
         lightingOn = try c.decodeIfPresent(Bool.self, forKey: .lightingOn) ?? d.lightingOn
+        pictures = try c.decodeIfPresent([String: Picture].self, forKey: .pictures) ?? d.pictures
+        scaling = try c.decodeIfPresent([String: Int].self, forKey: .scaling) ?? d.scaling
+        virtualScreens = try c.decodeIfPresent([VirtualScreen].self, forKey: .virtualScreens) ?? d.virtualScreens
+        disconnectedScreens = try c.decodeIfPresent([UInt32].self, forKey: .disconnectedScreens) ?? d.disconnectedScreens
+        brightnessKeys = try c.decodeIfPresent(Bool.self, forKey: .brightnessKeys) ?? d.brightnessKeys
+        fanSpeeds = try c.decodeIfPresent([Int: Int].self, forKey: .fanSpeeds) ?? d.fanSpeeds
+        fanSync = try c.decodeIfPresent(Bool.self, forKey: .fanSync) ?? d.fanSync
     }
     var effects: [Effect] = Effect.presets
     var activeEffect: UUID?
@@ -424,6 +431,18 @@ struct AppConfig: Codable, Equatable {
     var fps = 30
     var brightness = 1.0
     var lightingOn = true
+    /// Picture per display (by UUID). Missing = as macOS shows it.
+    var pictures: [String: Picture] = [:]
+    /// Custom scaling per display (by UUID): the width it looks like.
+    var scaling: [String: Int] = [:]
+    var virtualScreens: [VirtualScreen] = []
+    /// Screens Prism has disconnected right now, so the next launch can bring them back if this one is killed.
+    var disconnectedScreens: [UInt32] = []
+    var brightnessKeys = false
+    /// RPM per fan of this Mac. Missing = automatic.
+    var fanSpeeds: [Int: Int] = [:]
+    /// Changing one fan's speed changes them all.
+    var fanSync = false
 
     var active: Effect? { effects.first { $0.id == activeEffect } ?? effects.first }
 }

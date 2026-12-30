@@ -12,12 +12,18 @@ cd "$(dirname "$0")"
 if [ "${UNIVERSAL:-}" = 1 ]; then ARCHS=(--arch arm64 --arch x86_64); else ARCHS=(--arch "$(uname -m)"); fi
 # Low priority on half the cores, so the Mac stays responsive while it compiles.
 nice -n 15 swift build -c release -j $(( $(sysctl -n hw.ncpu) / 2 )) "${ARCHS[@]}"
-BIN=$(swift build -c release "${ARCHS[@]}" --show-bin-path)/Prism
+BINS=$(swift build -c release "${ARCHS[@]}" --show-bin-path)
+BIN=$BINS/Prism
 APP=build/Prism.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Prism"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# Fan helper: a root service launchd starts only while Prism holds a fan.
+HELPER="$APP/Contents/Library/HelperTools/PrismFans"
+mkdir -p "$APP/Contents/Library/HelperTools" "$APP/Contents/Library/LaunchDaemons"
+cp "$BINS/PrismFans" "$HELPER"
+cp Resources/app.prism.mac.fans.plist "$APP/Contents/Library/LaunchDaemons/"
 if [ ! -f Resources/AppIcon.icns ] || [ Tools/make_icon.swift -nt Resources/AppIcon.icns ]; then
   rm -rf build/AppIcon.iconset && swift Tools/make_icon.swift build/AppIcon.iconset
   iconutil -c icns build/AppIcon.iconset -o Resources/AppIcon.icns
@@ -26,11 +32,13 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # Translations: regenerate (fails if any UI string lacks a translation), then bundle.
 swift Tools/gen_locales.swift
 for l in Resources/*.lproj; do ditto "$l" "$APP/Contents/Resources/$(basename "$l")"; done
-strip -x "$APP/Contents/MacOS/Prism"
+strip -x "$APP/Contents/MacOS/Prism" "$HELPER"
 if [ "${SIGN_ID:--}" = "-" ]; then
+  codesign --force --sign - -i app.prism.mac.fans "$HELPER"
   codesign --force --sign - "$APP"
 else
   # Real identity: hardened runtime + secure timestamp, both required for notarization.
+  codesign --force --options runtime --timestamp -i app.prism.mac.fans --sign "$SIGN_ID" "$HELPER"
   codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$APP"
   codesign --verify --strict --verbose=1 "$APP"
 fi

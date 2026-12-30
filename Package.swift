@@ -15,9 +15,19 @@ let package = Package(
             ],
             linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("CoreFoundation"), .linkedFramework("CoreGraphics")]
         ),
+        .target(name: "SMC", path: "Sources/SMC", cSettings: [.unsafeFlags(["-Os"])], linkerSettings: [.linkedFramework("IOKit")]),
+        .target(name: "DDC", path: "Sources/DDC", cSettings: [.unsafeFlags(["-Os"])], linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("CoreGraphics")]),
+        // Root service that sets fan speeds (see its main.c).
+        .executableTarget(
+            name: "PrismFans",
+            dependencies: ["SMC"],
+            path: "Sources/FanHelper",
+            cSettings: [.unsafeFlags(["-Os"])],
+            linkerSettings: [.linkedFramework("Security"), .linkedFramework("CoreFoundation")]
+        ),
         .executableTarget(
             name: "Prism",
-            dependencies: ["RazerC"],
+            dependencies: ["RazerC", "SMC", "DDC"],
             path: "Sources/Prism",
             swiftSettings: [.swiftLanguageMode(.v5), .unsafeFlags(["-Osize"])],
             linkerSettings: [.linkedFramework("ServiceManagement")]

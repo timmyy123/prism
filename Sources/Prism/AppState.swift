@@ -46,6 +46,8 @@ final class AppState {
     private(set) var mice: [MouseInfo] = []
 
     @ObservationIgnored let engine = Engine()
+    let fans = FanControl()
+    let displays = DisplayControl()
     @ObservationIgnored private let manager = DeviceManager()
     @ObservationIgnored private let keys = KeyListener()
     @ObservationIgnored private let scroll = ScrollReverser()
@@ -82,8 +84,12 @@ final class AppState {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 AppState.shared.resendAll()
+                if !AppState.shared.config.fanSpeeds.isEmpty { AppState.shared.fans.apply() }
+                AppState.shared.displays.wake()
             }
         }
+        if !config.fanSpeeds.isEmpty { fans.apply() }
+        displays.start()
     }
 
     // MARK: Config → hardware
@@ -101,6 +107,13 @@ final class AppState {
         if config.devices != old.devices {
             devices.forEach { applyDeviceSettings($0, force: false) }
             updateTaps() // per-mouse wheel choices feed the scroll hook
+        }
+        if config.pictures != old.pictures { displays.applyPictures() }
+        if config.virtualScreens != old.virtualScreens { displays.syncVirtuals() }
+        if config.brightnessKeys != old.brightnessKeys { displays.updateKeys() }
+        if config.fanSpeeds != old.fanSpeeds {
+            let ids = Set(config.fanSpeeds.keys).union(old.fanSpeeds.keys)
+            fans.apply(changed: ids.filter { config.fanSpeeds[$0] != old.fanSpeeds[$0] })
         }
         if config.mouseWheels != old.mouseWheels || config.wheelLines != old.wheelLines { updateTaps() }
     }

@@ -32,6 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if CommandLine.arguments.contains("--open") || CommandLine.arguments.contains("--studio") { MainWindow.show() }
             if CommandLine.arguments.contains("--settings") { SettingsWindow.show() }
             if CommandLine.arguments.contains("--gallery") { AppState.shared.studioRoute = .gallery; MainWindow.show() }
+            if CommandLine.arguments.contains("--displays") { AppState.shared.studioRoute = .displays; MainWindow.show() }
+            if CommandLine.arguments.contains("--fans") { AppState.shared.studioRoute = .fans; MainWindow.show() }
             // --device "Name": open the window on that device's page.
             if let i = CommandLine.arguments.firstIndex(of: "--device"), i + 1 < CommandLine.arguments.count {
                 let name = CommandLine.arguments[i + 1]
@@ -59,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        MainActor.assumeIsolated { AppState.shared.flush() }
+        MainActor.assumeIsolated { AppState.shared.displays.shutdown(); AppState.shared.flush() }
     }
 }
 
@@ -77,6 +79,9 @@ final class OnDemandWindow {
     private let make: () -> NSWindow
 
     init(_ make: @escaping () -> NSWindow) { self.make = make }
+
+    /// Some of it can be seen: open, not minimised, not covered and in this Space.
+    var isVisible: Bool { window?.occlusionState.contains(.visible) == true }
 
     func show() {
         if window == nil {
@@ -124,6 +129,7 @@ enum MainWindow {
     }
 
     static func show() { window.show() }
+    static var isVisible: Bool { window.isVisible }
 
     /// Opens the window on one device's page.
     static func show(device location: UInt32) {

@@ -3,7 +3,7 @@ import AppKit
 import UniformTypeIdentifiers
 
 enum Route: Hashable {
-    case effect(UUID), device(UInt32), gallery
+    case effect(UUID), device(UInt32), gallery, displays, fans
 }
 
 /// The app window: devices first, then the Studio (layered effects across devices, like Chroma Studio).
@@ -43,6 +43,10 @@ struct MainView: View {
                 }
                 Section("Gallery") {
                     Text("Chroma Gallery").tag(Route.gallery)
+                }
+                Section("This Mac") {
+                    Text("Displays").tag(Route.displays)
+                    if state.fans.count > 0 { Text("Fans").tag(Route.fans) }
                 }
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
@@ -123,6 +127,8 @@ struct MainView: View {
             switch route {
             case .effect(let id): EffectEditor(effectID: id).id(id)
             case .gallery: GalleryView(model: gallery)
+            case .displays: DisplaysView()
+            case .fans: FansView()
             case .device(let loc):
                 if let d = state.devices.first(where: { $0.location == loc }) { DeviceView(device: d).id(loc) }
                 else { Text("Device disconnected").foregroundStyle(.secondary) }
