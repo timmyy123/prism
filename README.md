@@ -1,8 +1,8 @@
 # Prism
 
-A native macOS menu-bar app for Razer peripherals: layered lighting effects you can edit, on-device effects, DPI and battery, and mouse-wheel correction in software or inside the mouse itself. Written in Swift and C. No Electron, no web view, no analytics, no crash reporting. Prism only goes online when you open the Chroma Gallery page.
+A native macOS menu-bar app for Razer peripherals, displays and fans: layered lighting effects you can edit, on-device effects, DPI and battery, mouse-wheel correction in software or inside the mouse itself, screen brightness, colour and resolution, and fan speeds. Written in Swift and C. No Electron, no web view, no analytics, no crash reporting. Prism only goes online when you open the Chroma Gallery page.
 
-Built on the device protocol and device list from [1kc/razer-macos](https://github.com/1kc/razer-macos) (librazermacos, from OpenRazer) and the scroll-reversal technique from [pilotmoon/Scroll-Reverser](https://github.com/pilotmoon/Scroll-Reverser).
+Built on the device protocol and device list from [1kc/razer-macos](https://github.com/1kc/razer-macos) (librazermacos, from OpenRazer) and the scroll-reversal technique from [pilotmoon/Scroll-Reverser](https://github.com/pilotmoon/Scroll-Reverser). Monitor control over DDC follows what [waydabber/m1ddc](https://github.com/waydabber/m1ddc) and [MonitorControl](https://github.com/MonitorControl/MonitorControl) worked out.
 
 ## Download
 
@@ -12,7 +12,7 @@ Built on the device protocol and device list from [1kc/razer-macos](https://gith
 | Intel (x64) | 1.0 MB DMG | [llmhub.com.au/prism/download/x64](https://llmhub.com.au/prism/download/x64) |
 | Universal (both) | 1.5 MB DMG | [llmhub.com.au/prism/download](https://llmhub.com.au/prism/download) |
 
-Each single-architecture DMG is about 1 MB. Every release on the [Releases page](https://github.com/timmyy123/prism-razer/releases) has `Prism-<version>-arm64.dmg`, `Prism-<version>-x64.dmg`, `Prism-<version>-universal.dmg` and a `SHA256SUMS.txt`. All are signed with a Developer ID and notarized by Apple.
+Each single-architecture DMG is about 1 MB. Every release on the [Releases page](https://github.com/timmyy123/prism/releases) has `Prism-<version>-arm64.dmg`, `Prism-<version>-x64.dmg`, `Prism-<version>-universal.dmg` and a `SHA256SUMS.txt`. All are signed with a Developer ID and notarized by Apple.
 
 Requires macOS 26 or later.
 
@@ -36,6 +36,14 @@ Requires macOS 26 or later.
 - **Mouse wheel, per mouse**: ANTI-HUMAN (macOS), REAL-NATURAL (software) or REAL-NATURAL (firmware). Mice without onboard memory get the first two.
 - **Scroll acceleration switch, per mouse**: turn it off and every notch scrolls the same distance (1 to 10 lines), however fast you spin.
 - **Mice**: DPI with saved stages, battery and charging state, polling rate shown (always the highest).
+- **Displays**, for every screen:
+  - Brightness, plus a "Light level" that makes an XDR screen brighter than macOS allows, or any screen darker than its own minimum. Contrast, red, green and blue, and inverted colours.
+  - Resolution (HiDPI included), refresh rate, and custom scaling to any size in HiDPI.
+  - Mirroring, main display, rotation, and disconnecting a screen without unplugging it. Changes like these go back by themselves unless you keep them.
+  - True Tone, Night Shift, automatic brightness, HDR and the XDR presets, where the Mac or screen has them.
+  - Virtual screens, and picture in picture of a screen or another app's window.
+  - On Apple silicon, external monitors that support DDC also get their own brightness, contrast, volume and input, and the keyboard's brightness keys can control them.
+- **Fans**: speed of each fan and the Mac's temperatures, and a fixed speed per fan if you want one, or one speed for all of them. Works from what each Mac reports about its own fans; tested on a MacBook Pro (M1 Pro). The first use installs a small root service you allow in System Settings. It runs only while a fan is held, and gives the fans back to macOS when Prism quits or crashes, when the Mac sleeps, and when it gets very hot.
 - **Hot-plug**: devices appear and disappear as you plug them; settings are remembered per model.
 - **Takes control back** from Razer Synapse and Razer macOS: if another app holds a device exclusively, Prism says so and offers to quit it.
 - **7 languages**: English, Español, Português (Brasil), Français, Deutsch, Русский, Italiano. Follows the system language, or pick one for Prism alone in Settings.
@@ -82,7 +90,7 @@ Each app ran on its own (Razer apps fight over the devices), settled for 12 s, t
 | **Prism**: static colour | 0.0 % | 16 MB | 1 |
 | **Prism**: rainbow wave | 0.0 % | 17 MB | 1 |
 | **Prism**: fire, a custom effect streamed at 30 fps | 1.6 % | 17 MB | 1 |
-| **Prism**: fire, Studio window open (live preview) | 6.0 % | 52 MB | 1 |
+| **Prism**: rainbow wave, Studio window open (live preview at 60 fps; 6 s sample, nothing streamed) | 5.3 % | 60 MB | 1 |
 | Razer macOS (Electron), its saved effect, window closed | 0.1 % | 131 MB | 4 |
 
 - **Firmware effects.** When the active effect is one layer the device can run itself (static, spectrum, horizontal rainbow wave, breathing, reactive, starlight), Prism sends one command and the firmware animates it: no timer, no USB traffic.
@@ -110,8 +118,11 @@ Opening `Prism.app` again (Finder, Spotlight), or launching with `--studio`, ope
 |---|---|---|
 | REAL-NATURAL (software), scroll acceleration off | Accessibility | a mouse uses it; REAL-NATURAL (software) is the default |
 | Reactive and ripple layers | Input Monitoring | the active effect has one, and a device shows Studio effects |
+| Brightness keys on external monitors | Accessibility | you turn it on in Displays |
+| Picture in picture | none: you pick the screen or window in macOS's own picker | |
+| Fixed fan speeds | the background item in System Settings | you turn on fan control |
 
-Neither is requested otherwise, and the event hooks only exist while a feature needs them. A mouse corrected in its own firmware needs no permission at all.
+None is requested otherwise, and the event hooks only exist while a feature needs them. A mouse corrected in its own firmware needs no permission at all.
 
 ### Quit Razer Synapse and Razer macOS first
 
@@ -125,9 +136,9 @@ Those apps open the devices exclusively and keep rewriting the lighting. Prism s
 | Bridge | C | `prism_bridge.c`: typed API, device discovery, exclusive-owner check, wheel firmware, polling rate |
 | Effects engine | Swift + SIMD | One timer on one queue, only while an effect animates; buffers allocated once per device, frame diffing |
 | Devices and input | Swift | IOKit hot-plug notifications, CGEvent taps (scroll on a real-time thread) |
-| UI | SwiftUI + AppKit + Core Animation | Live preview is plain `CALayer`s: one colour change per LED per frame |
+| UI | SwiftUI + AppKit + Core Animation | Live preview is one tiny picture per frame, a few pixels per key; the GPU stretches it and cuts out the key shapes |
 
-About 4,000 lines of Swift plus the C driver. Settings live in one JSON file, `~/Library/Application Support/Prism/config.json`.
+About 6,600 lines of Swift plus the C driver. Settings live in one JSON file, `~/Library/Application Support/Prism/config.json`.
 
 When a device is unplugged its USB handle and work queue are released, the render timer stops if no device still needs it, and the key listener goes if nothing uses it. With nothing attached, Prism is the menu-bar item and nothing else. Plugging a device back in re-applies its saved settings and resumes the active effect.
 
@@ -135,6 +146,9 @@ When a device is unplugged its USB handle and work queue are released, the rende
 
 ```
 Sources/RazerC/        C driver (vendored) + prism_bridge.c / .h
+Sources/SMC/           fans and temperature sensors
+Sources/FanHelper/     root service that holds a fan speed
+Sources/DDC/           display brightness and monitor settings (DDC)
 Sources/Prism/         Swift app
   Engine.swift         layered effect renderer
   Device.swift         device handles, hot-plug

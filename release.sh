@@ -25,8 +25,12 @@ make_dmg() { # name, arch ("" = universal)
   mkdir -p "$stage"
   ditto "$APP" "$app"
   if [ -n "$arch" ]; then
-    lipo "$app/Contents/MacOS/Prism" -thin "$arch" -output "$app/Contents/MacOS/Prism.thin"
-    mv "$app/Contents/MacOS/Prism.thin" "$app/Contents/MacOS/Prism"
+    local bin helper="$app/Contents/Library/HelperTools/PrismFans"
+    for bin in "$app/Contents/MacOS/Prism" "$helper"; do
+      lipo "$bin" -thin "$arch" -output "$bin.thin"
+      mv "$bin.thin" "$bin"
+    done
+    codesign --force --options runtime --timestamp -i app.prism.mac.fans --sign "$SIGN_ID" "$helper"
     codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$app"
     codesign --verify --strict "$app"
   fi
@@ -45,12 +49,16 @@ make_dmg "-arm64" arm64
 make_dmg "-x64" x86_64
 
 if [ -n "${NOTARY_PROFILE:-}" ]; then
-  for dmg in $DMGS; do
-    xcrun notarytool submit "$dmg" --keychain-profile "$NOTARY_PROFILE" --wait
-    xcrun stapler staple "$dmg"
-    spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
-    echo "Notarized: $dmg ($(du -h "$dmg" | cut -f1))"
-  done
+  # All three at once: nearly all of the time is waiting for Apple.
+  notarize() {
+    xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait &&
+      xcrun stapler staple "$1" &&
+      spctl --assess --type open --context context:primary-signature --verbose=2 "$1" &&
+      echo "Notarized: $1 ($(du -h "$1" | cut -f1))"
+  }
+  jobs=()
+  for dmg in $DMGS; do notarize "$dmg" & jobs+=($!); done
+  for j in $jobs; do wait $j || { echo "Notarization FAILED: don't publish these."; exit 1; }; done
   xcrun stapler staple "$APP"
 else
   echo "Signed but NOT notarized: $DMGS"
