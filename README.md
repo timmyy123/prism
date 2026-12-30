@@ -8,9 +8,9 @@ Built on the device protocol and device list from [1kc/razer-macos](https://gith
 
 | Build | Size | Link (always the newest release) |
 |---|---|---|
-| Apple silicon (arm64) | 1.2 MB DMG | [llmhub.com.au/prism/download/arm64](https://llmhub.com.au/prism/download/arm64) |
+| Apple silicon (arm64) | 1.3 MB DMG | [llmhub.com.au/prism/download/arm64](https://llmhub.com.au/prism/download/arm64) |
 | Intel (x64) | 1.3 MB DMG | [llmhub.com.au/prism/download/x64](https://llmhub.com.au/prism/download/x64) |
-| Universal (both) | 1.9 MB DMG | [llmhub.com.au/prism/download](https://llmhub.com.au/prism/download) |
+| Universal (both) | 2.0 MB DMG | [llmhub.com.au/prism/download](https://llmhub.com.au/prism/download) |
 
 Every release on the [Releases page](https://github.com/timmyy123/prism/releases) has `Prism-<version>-arm64.dmg`, `Prism-<version>-x64.dmg`, `Prism-<version>-universal.dmg` and a `SHA256SUMS.txt`. All are signed with a Developer ID and notarized by Apple.
 
@@ -161,7 +161,7 @@ Those apps open the devices exclusively and keep rewriting the lighting. Prism s
 | Devices and input | Swift | IOKit hot-plug notifications, CGEvent taps (scroll on a real-time thread) |
 | UI | SwiftUI + AppKit + Core Animation | Live preview is one tiny picture per frame, a few pixels per key; the GPU stretches it and cuts out the key shapes |
 
-About 6,600 lines of Swift plus the C driver. Settings live in one JSON file, `~/Library/Application Support/Prism/config.json`.
+About 7,300 lines of Swift plus the C driver. Settings live in one JSON file, `~/Library/Application Support/Prism/config.json`.
 
 When a device is unplugged its USB handle and work queue are released, the render timer stops if no device still needs it, and the key listener goes if nothing uses it. With nothing attached, Prism is the menu-bar item and nothing else. Plugging a device back in re-applies its saved settings and resumes the active effect.
 
