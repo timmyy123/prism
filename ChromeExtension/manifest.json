@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "description": "__MSG_description__",
+  "version": "1.2",
+  "default_locale": "en",
+  "minimum_chrome_version": "120",
+  "icons": { "128": "icon.png" },
+  "action": { "default_popup": "popup.html" },
+  "permissions": ["storage"],
+  "content_scripts": [
+    { "matches": ["https://play.xbox.com/*"], "js": ["upscaler.js", "content.js"], "run_at": "document_start" }
+  ]
+}

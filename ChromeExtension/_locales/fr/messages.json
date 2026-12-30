@@ -1,0 +1,17 @@
+{
+  "name": {
+    "message": "Mise à l'échelle et images pour le cloud"
+  },
+  "description": {
+    "message": "Affiche Xbox Cloud Gaming à la pleine résolution de votre écran et crée de nouvelles images entre celles du jeu."
+  },
+  "upscaling": {
+    "message": "Mise à l'échelle"
+  },
+  "frames": {
+    "message": "Génération d'images"
+  },
+  "slow": {
+    "message": "Nécessite un écran de 120 Hz ou plus."
+  }
+}

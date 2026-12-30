@@ -1,0 +1,17 @@
+{
+  "name": {
+    "message": "Cloud Upscaling and Frame Generation"
+  },
+  "description": {
+    "message": "Shows Xbox Cloud Gaming at your screen's full resolution and makes new frames in between the game's own."
+  },
+  "upscaling": {
+    "message": "Upscaling"
+  },
+  "frames": {
+    "message": "Frame generation"
+  },
+  "slow": {
+    "message": "Needs a screen of 120 Hz or more."
+  }
+}

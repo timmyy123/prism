@@ -1,0 +1,17 @@
+{
+  "name": {
+    "message": "Upscaling e geração de quadros na nuvem"
+  },
+  "description": {
+    "message": "Mostra o Xbox Cloud Gaming na resolução total da sua tela e cria quadros novos entre os do jogo."
+  },
+  "upscaling": {
+    "message": "Upscaling"
+  },
+  "frames": {
+    "message": "Geração de quadros"
+  },
+  "slow": {
+    "message": "Requer uma tela de 120 Hz ou mais."
+  }
+}

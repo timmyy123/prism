@@ -1,0 +1,17 @@
+{
+  "name": {
+    "message": "Escalado y fotogramas para la nube"
+  },
+  "description": {
+    "message": "Muestra Xbox Cloud Gaming a la resolución completa de tu pantalla y crea fotogramas nuevos entre los del juego."
+  },
+  "upscaling": {
+    "message": "Escalado"
+  },
+  "frames": {
+    "message": "Generación de fotogramas"
+  },
+  "slow": {
+    "message": "Necesita una pantalla de 120 Hz o más."
+  }
+}
