@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 import AppKit
 import QuartzCore
 
@@ -643,8 +644,9 @@ struct LayerInspector: View {
 
 // MARK: - Layer-backed LED view
 //
-// One CALayer per LED; each frame only swaps backgroundColor inside a no-animation transaction.
-// No SwiftUI invalidation, no layout pass and no drawing per frame, so the live preview costs ~nothing.
+// Three layers whatever the device: its body, the light and the legends. The light is one tiny picture, a few pixels
+// per key: a frame is only that picture, and the GPU stretches it to size and cuts the key shapes out of it.
+// Shapes and legends are drawn once per size. SwiftUI and layout are not involved.
 
 struct LEDLayerView: NSViewRepresentable {
     let layout: Layout
@@ -671,9 +673,14 @@ final class LEDNSView: NSView {
     var previewID = ""
     var mask: Set<Int> = []
     var onCell: ((Int, Bool) -> Void)?
-    private var leds: [CALayer] = []
-    private var labels: [CATextLayer] = []
+    private var labels: [String] = []
     private let body = CAShapeLayer()
+    private let light = CALayer()
+    private let shapes = CALayer()
+    private let legends = CALayer()
+    /// The tiny picture, and the pixels of it each drawn LED covers.
+    private var picture: CGContext?
+    private var spots: [(x: Int, y: Int, w: Int, h: Int)] = []
     private var link: CADisplayLink?
     private var lastCell = -1
     private var lastFrame: [UInt8] = []
@@ -686,6 +693,11 @@ final class LEDNSView: NSView {
         body.fillColor = nil
         body.strokeColor = NSColor.secondaryLabelColor.withAlphaComponent(0.5).cgColor
         body.lineWidth = 1.5
+        light.magnificationFilter = .nearest
+        light.minificationFilter = .nearest
+        light.mask = shapes
+        layer?.addSublayer(light)
+        layer?.addSublayer(legends)
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -727,51 +739,85 @@ final class LEDNSView: NSView {
     private var cells: [Int] = []
 
     private func rebuild() {
-        leds.forEach { $0.removeFromSuperlayer() }
-        labels.forEach { $0.removeFromSuperlayer() }
-        leds = []; labels = []; cells = []; lastFrame = []
+        labels = []; cells = []; lastFrame = []
         guard let layout = ledLayout else { return }
-        let scale = window?.backingScaleFactor ?? 2
-        var items: [(cell: Int, label: String?)] = []
         if let keys = layout.keys {
-            items = keys.map { ($0.row * layout.cols + $0.col, $0.label) }
+            for k in keys { cells.append(k.row * layout.cols + k.col); labels.append(k.label) }
         } else {
             for i in 0..<layout.count where layout.zones == 0 || layout.zones & (1 << Int32(i)) != 0 {
-                items.append((i, layout.id == "mouse" ? Layout.mouseLabels[i] : nil))
+                cells.append(i)
+                labels.append(layout.id == "mouse" ? Layout.mouseLabels[i] : "")
             }
         }
-        for it in items {
-            let l = CALayer()
-            l.backgroundColor = NSColor(white: 0.12, alpha: 1).cgColor
-            layer?.addSublayer(l)
-            leds.append(l)
-            let t = CATextLayer()
-            t.string = it.label ?? ""
-            t.alignmentMode = .center
-            t.foregroundColor = NSColor.white.withAlphaComponent(0.9).cgColor
-            t.contentsScale = scale
-            t.shadowColor = NSColor.black.cgColor
-            t.shadowOpacity = 0.85
-            t.shadowRadius = 1.2
-            t.shadowOffset = .zero
-            t.isHidden = (it.label ?? "").isEmpty
-            layer?.addSublayer(t)
-            labels.append(t)
-            cells.append(it.cell)
+        let size: (w: Int, h: Int)
+        if let keys = layout.keys {
+            // Keys sit on quarters of a key: four pixels to a key.
+            let s = PhysicalLayout.size(of: keys)
+            size = (Int((s.w * 4).rounded(.up)), Int((s.h * 4).rounded(.up)))
+            spots = keys.map { (Int($0.x * 4), Int($0.y * 4), Int($0.w * 4), Int($0.h * 4)) }
+        } else if layout.isMatrix {
+            size = (layout.cols, layout.rows)
+            spots = cells.map { ($0 % layout.cols, $0 / layout.cols, 1, 1) }
+        } else if layout.id == "mouse" {
+            // Logo at the bottom and wheel at the top of the middle third, strips in the outer thirds.
+            size = (3, 2)
+            spots = cells.map { [(1, 1, 1, 1), (1, 0, 1, 1), (0, 0, 1, 2), (2, 0, 1, 2)][$0] }
+        } else {
+            size = (1, 1)
+            spots = cells.map { _ in (0, 0, 1, 1) }
         }
+        picture = Self.canvas(size.w, size.h, opaque: true)
+        for j in spots.indices { fill(j, 31, 31, 31) } // dark until the first frame
         needsLayout = true
-        applyMask()
     }
 
-    /// Frame of drawn LED j.
-    private func rect(_ j: Int, _ layout: Layout) -> CGRect {
-        guard let keys = layout.keys else { return LEDPreview.Geo(layout: layout, size: bounds.size).rect(cells[j]) }
+    private static func canvas(_ w: Int, _ h: Int, opaque: Bool = false) -> CGContext? {
+        CGContext(data: nil, width: max(1, w), height: max(1, h), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                  bitmapInfo: (opaque ? CGImageAlphaInfo.noneSkipFirst : .premultipliedFirst).rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+    }
+
+    /// Colours LED j in the tiny picture. False = it already had that colour.
+    @discardableResult
+    private func fill(_ j: Int, _ r: UInt8, _ g: UInt8, _ b: UInt8) -> Bool {
+        guard let picture, let base = picture.data else { return false }
+        let s = spots[j], color = UInt32(r) << 16 | UInt32(g) << 8 | UInt32(b)
+        let first = (base + s.y * picture.bytesPerRow).assumingMemoryBound(to: UInt32.self) + s.x
+        guard first.pointee != color else { return false }
+        for y in s.y..<min(s.y + s.h, picture.height) {
+            let row = (base + y * picture.bytesPerRow).assumingMemoryBound(to: UInt32.self)
+            for x in s.x..<min(s.x + s.w, picture.width) { row[x] = color }
+        }
+        return true
+    }
+
+    /// What the tiny picture covers: the board, the mouse or the single zone.
+    private func area(_ layout: Layout) -> CGRect {
+        if let keys = layout.keys {
+            return board(keys).frame
+        }
+        let g = LEDPreview.Geo(layout: layout, size: bounds.size)
+        if layout.isMatrix { return CGRect(origin: g.origin, size: CGSize(width: g.cell * CGFloat(layout.cols), height: g.cell * CGFloat(layout.rows))) }
+        return layout.id == "mouse" ? g.mouseBody : g.rect(0)
+    }
+
+    /// Where the board sits in the view, and the size of one key.
+    private func board(_ keys: [PhysKey]) -> (frame: CGRect, key: CGFloat) {
         let size = PhysicalLayout.size(of: keys)
-        let inner = bounds.insetBy(dx: max(10, bounds.width * 0.03), dy: max(10, bounds.height * 0.06))
+        let inner = bounds.insetBy(dx: min(bounds.width / 2, max(10, bounds.width * 0.03)), dy: min(bounds.height / 2, max(10, bounds.height * 0.06)))
         let s = min(inner.width / size.w, inner.height / size.h)
-        let ox = inner.minX + (inner.width - size.w * s) / 2, oy = inner.minY + (inner.height - size.h * s) / 2
-        let k = keys[j]
-        return CGRect(x: ox + k.x * s, y: oy + k.y * s, width: k.w * s, height: k.h * s).insetBy(dx: 2, dy: 2)
+        return (CGRect(x: inner.midX - size.w * s / 2, y: inner.midY - size.h * s / 2, width: size.w * s, height: size.h * s), s)
+    }
+
+    /// Frame of drawn LED j. Empty when the view is too small for it.
+    private func rect(_ j: Int, _ layout: Layout) -> CGRect {
+        var r: CGRect
+        if let keys = layout.keys {
+            let b = board(keys), k = keys[j]
+            r = CGRect(x: b.frame.minX + k.x * b.key, y: b.frame.minY + k.y * b.key, width: k.w * b.key, height: k.h * b.key).insetBy(dx: 2, dy: 2)
+        } else {
+            r = LEDPreview.Geo(layout: layout, size: bounds.size).rect(cells[j])
+        }
+        return r.isNull ? .zero : r
     }
 
     override func layout() {
@@ -784,7 +830,7 @@ final class LEDNSView: NSView {
         body.lineWidth = 1.5
         if layout.keys != nil {
             // Keyboard chassis around the keys.
-            let all = leds.indices.map { rect($0, layout) }.reduce(CGRect.null) { $0.union($1) }
+            let all = cells.indices.map { rect($0, layout) }.reduce(CGRect.null) { $0.union($1) }
             let pad = max(6, min(bounds.width, bounds.height) * 0.035)
             body.path = CGPath(roundedRect: all.insetBy(dx: -pad, dy: -pad), cornerWidth: pad * 1.4, cornerHeight: pad * 1.4, transform: nil)
         } else if layout.id == "mouse" {
@@ -792,59 +838,102 @@ final class LEDNSView: NSView {
         } else {
             body.path = nil
         }
-        removeAllToolTips()
-        for j in leds.indices {
-            let r = rect(j, layout)
-            leds[j].frame = r
-            leds[j].cornerRadius = layout.isMatrix ? min(r.width, r.height) * 0.18 : min(r.width, r.height) / 2
-            if layout.id == "mouse" {
-                // Zones are too small to hold text: name on hover.
-                labels[j].isHidden = true
-                if let t = labels[j].string as? String, !t.isEmpty { addToolTip(r, owner: t as NSString, userData: nil) }
-                continue
+        // On whole pixels, so the shapes stay sharp.
+        let k = scale, a = area(layout)
+        light.frame = CGRect(x: (a.minX * k).rounded(.down) / k, y: (a.minY * k).rounded(.down) / k, width: (a.width * k).rounded(.up) / k, height: (a.height * k).rounded(.up) / k)
+        shapes.frame = light.bounds
+        shapes.contentsScale = k
+        shapes.contents = draw(light.frame, shapeOnly: true) { c in
+            for j in self.cells.indices {
+                let r = self.rect(j, layout), small = min(r.width, r.height), corner = layout.isMatrix ? small * 0.18 : small / 2
+                if r.isEmpty { continue }
+                c.addPath(CGPath(roundedRect: r, cornerWidth: corner, cornerHeight: corner, transform: nil))
             }
-            // Shrink the legend to fit its key; drop it if it would be unreadable.
-            let chars = CGFloat(max(1, (labels[j].string as? String)?.count ?? 1))
-            let fs = min(11, r.height * 0.34, (r.width - 3) / (chars * 0.6))
-            labels[j].isHidden = fs < 5.5 || ((labels[j].string as? String) ?? "").isEmpty
-            labels[j].fontSize = fs
-            labels[j].font = NSFont.systemFont(ofSize: fs, weight: .medium)
-            labels[j].frame = CGRect(x: r.minX, y: r.midY - fs * 0.62, width: r.width, height: fs * 1.3)
+            c.fillPath()
+        }
+        legends.frame = bounds
+        legends.contentsScale = k
+        drawLegends()
+        light.contents = picture?.makeImage()
+        removeAllToolTips()
+        if layout.id == "mouse" {
+            // Zones are too small to hold text: name on hover.
+            for j in cells.indices where !labels[j].isEmpty { addToolTip(rect(j, layout), owner: labels[j] as NSString, userData: nil) }
         }
         CATransaction.commit()
     }
 
+    private var scale: CGFloat { window?.backingScaleFactor ?? 2 }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
+    }
+
+    /// A picture of the part of the view in `r`, in the view's own coordinates.
+    /// `shapeOnly`: no colours, a quarter of the memory.
+    private func draw(_ r: CGRect, shapeOnly: Bool = false, _ body: (CGContext) -> Void) -> CGImage? {
+        guard r.width >= 1, r.height >= 1 else { return nil }
+        let w = Int((r.width * scale).rounded()), h = Int((r.height * scale).rounded())
+        guard let c = shapeOnly ? CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
+            : Self.canvas(w, h) else { return nil }
+        c.translateBy(x: 0, y: CGFloat(c.height))
+        c.scaleBy(x: scale, y: -scale)
+        c.translateBy(x: -r.minX, y: -r.minY)
+        body(c)
+        return c.makeImage()
+    }
+
+    /// Key legends, shrunk to fit their keys (those that would be unreadable are left out), and a ring around
+    /// every selected LED.
+    private func drawLegends() {
+        guard let layout = ledLayout else { return }
+        let named = layout.id != "mouse" && labels.contains { !$0.isEmpty }
+        guard named || !mask.isEmpty else { legends.contents = nil; return }
+        legends.contents = draw(bounds) { c in
+            c.setStrokeColor(CGColor(gray: 1, alpha: 1))
+            c.setLineWidth(2)
+            for j in self.cells.indices where self.mask.contains(self.cells[j]) {
+                let r = self.rect(j, layout), small = min(r.width, r.height), corner = max(0, (layout.isMatrix ? small * 0.18 : small / 2) - 1)
+                if small <= 2 { continue }
+                c.addPath(CGPath(roundedRect: r.insetBy(dx: 1, dy: 1), cornerWidth: corner, cornerHeight: corner, transform: nil))
+            }
+            c.strokePath()
+            guard named else { return }
+            c.setShouldSmoothFonts(false) // smoothing makes light text on colour look bold
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: true)
+            let shadow = NSShadow()
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.85)
+            shadow.shadowBlurRadius = 2.4 * self.scale // in pixels, whatever the scale
+            shadow.shadowOffset = .zero
+            for j in self.cells.indices where !self.labels[j].isEmpty {
+                let r = self.rect(j, layout)
+                let size = min(11, r.height * 0.34, (r.width - 3) / (CGFloat(self.labels[j].count) * 0.6))
+                guard size >= 5.5 else { continue }
+                let t = NSAttributedString(string: self.labels[j], attributes: [.font: NSFont.systemFont(ofSize: size),
+                                                                               .foregroundColor: NSColor.white.withAlphaComponent(0.9), .shadow: shadow])
+                t.draw(at: CGPoint(x: r.midX - t.size().width / 2, y: r.midY - size * 0.62))
+            }
+        }
+    }
+
     func applyMask() {
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        for (j, l) in leds.enumerated() {
-            let on = mask.contains(cells[j])
-            l.borderWidth = on ? 2 : 0
-            l.borderColor = on ? NSColor.white.cgColor : nil
-        }
+        drawLegends()
         CATransaction.commit()
     }
 
     private func tick() {
         guard let layout = ledLayout, let f = engine.preview(previewID), f.count >= layout.count * 3, f != lastFrame else { return }
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        for j in leds.indices {
-            let i = cells[j] * 3
-            if lastFrame.count == f.count && f[i] == lastFrame[i] && f[i + 1] == lastFrame[i + 1] && f[i + 2] == lastFrame[i + 2] { continue }
-            leds[j].backgroundColor = LEDNSView.color(f[i], f[i + 1], f[i + 2])
-        }
-        CATransaction.commit()
         lastFrame = f
-    }
-
-    /// Colours are created (and colour-matched to the display) once, then reused.
-    private static var colors: [UInt32: CGColor] = [:]
-    private static func color(_ r: UInt8, _ g: UInt8, _ b: UInt8) -> CGColor {
-        let k = UInt32(r) << 16 | UInt32(g) << 8 | UInt32(b)
-        if let c = colors[k] { return c }
-        if colors.count > 8192 { colors.removeAll(keepingCapacity: true) }
-        let c = CGColor(srgbRed: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: 1)
-        colors[k] = c
-        return c
+        var changed = false
+        for (j, cell) in cells.enumerated() where fill(j, f[cell * 3], f[cell * 3 + 1], f[cell * 3 + 2]) { changed = true }
+        guard changed else { return }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        light.contents = picture?.makeImage()
+        CATransaction.commit()
     }
 
     // Mouse: click / drag across LEDs.
@@ -856,7 +945,7 @@ final class LEDNSView: NSView {
     private func hit(_ e: NSEvent) {
         guard let layout = ledLayout else { return }
         let p = convert(e.locationInWindow, from: nil)
-        guard let j = leds.indices.first(where: { rect($0, layout).insetBy(dx: -1, dy: -1).contains(p) }) else { return }
+        guard let j = cells.indices.first(where: { rect($0, layout).insetBy(dx: -1, dy: -1).contains(p) }) else { return }
         let i = cells[j]
         guard i != lastCell else { return }
         onCell?(i, lastCell == -1)
