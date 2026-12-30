@@ -415,6 +415,9 @@ struct AppConfig: Codable, Equatable {
         brightnessKeys = try c.decodeIfPresent(Bool.self, forKey: .brightnessKeys) ?? d.brightnessKeys
         fanSpeeds = try c.decodeIfPresent([Int: Int].self, forKey: .fanSpeeds) ?? d.fanSpeeds
         fanSync = try c.decodeIfPresent(Bool.self, forKey: .fanSync) ?? d.fanSync
+        steadyWiFi = try c.decodeIfPresent(Bool.self, forKey: .steadyWiFi) ?? d.steadyWiFi
+        steadyWheel = try c.decodeIfPresent(Bool.self, forKey: .steadyWheel) ?? d.steadyWheel
+        redButtonQuits = try c.decodeIfPresent(Bool.self, forKey: .redButtonQuits) ?? d.redButtonQuits
     }
     var effects: [Effect] = Effect.presets
     var activeEffect: UUID?
@@ -443,6 +446,12 @@ struct AppConfig: Codable, Equatable {
     var fanSpeeds: [Int: Int] = [:]
     /// Changing one fan's speed changes them all.
     var fanSync = false
+    /// Keep Wi-Fi from pausing to look for nearby devices.
+    var steadyWiFi = false
+    /// For playing: keep wheel turns that a streamed game in a browser loses while the mouse moves.
+    var steadyWheel = false
+    /// Closing an app's last window with the red button quits the app.
+    var redButtonQuits = false
 
     var active: Effect? { effects.first { $0.id == activeEffect } ?? effects.first }
 }

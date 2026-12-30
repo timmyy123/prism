@@ -40,6 +40,8 @@ final class AppState {
     var conflict: (pid: Int32, name: String)?
     var needsInputPermission = false
     var needsScrollPermission = false
+    var needsWheelPermission = false
+    var needsRedButtonPermission = false
     /// Page the Studio should switch to (set by the menu panel).
     var studioRoute: Route?
     /// Every connected mouse, any brand.
@@ -48,9 +50,12 @@ final class AppState {
     @ObservationIgnored let engine = Engine()
     let fans = FanControl()
     let displays = DisplayControl()
+    let wifi = SteadyWiFi()
     @ObservationIgnored private let manager = DeviceManager()
     @ObservationIgnored private let keys = KeyListener()
     @ObservationIgnored private let scroll = ScrollReverser()
+    @ObservationIgnored private let wheel = SteadyWheel()
+    @ObservationIgnored private let redButton = RedButton()
     @ObservationIgnored private let mouseWatcher = MouseWatcher()
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     /// Observers that re-check a missing permission when it can have changed. Only alive while one is missing.
@@ -85,10 +90,12 @@ final class AppState {
             MainActor.assumeIsolated {
                 AppState.shared.resendAll()
                 if !AppState.shared.config.fanSpeeds.isEmpty { AppState.shared.fans.apply() }
+                if AppState.shared.config.steadyWiFi { AppState.shared.wifi.apply() }
                 AppState.shared.displays.wake()
             }
         }
         if !config.fanSpeeds.isEmpty { fans.apply() }
+        if config.steadyWiFi { wifi.apply() }
         displays.start()
     }
 
@@ -115,7 +122,9 @@ final class AppState {
             let ids = Set(config.fanSpeeds.keys).union(old.fanSpeeds.keys)
             fans.apply(changed: ids.filter { config.fanSpeeds[$0] != old.fanSpeeds[$0] })
         }
-        if config.mouseWheels != old.mouseWheels || config.wheelLines != old.wheelLines { updateTaps() }
+        if config.steadyWiFi != old.steadyWiFi { wifi.apply() }
+        if config.mouseWheels != old.mouseWheels || config.wheelLines != old.wheelLines
+            || config.steadyWheel != old.steadyWheel || config.redButtonQuits != old.redButtonQuits { updateTaps() }
     }
 
     func settings(for d: RazerDevice) -> DeviceSettings { config.devices[d.key] ?? DeviceSettings() }
@@ -430,15 +439,19 @@ final class AppState {
         if wantKeys { keys.start() } else { keys.stop() }
         let rules = scrollRules()
         scroll.update(deviceRules: rules)
+        wheel.update(on: config.steadyWheel)
+        redButton.update(on: config.redButtonQuits)
         needsInputPermission = wantKeys && !keys.isRunning
         let wantScroll = rules.values.contains(where: \.active)
         needsScrollPermission = wantScroll && !scroll.isRunning
+        needsWheelPermission = config.steadyWheel && !wheel.isRunning // asked for in Cloud Gaming
+        needsRedButtonPermission = config.redButtonQuits && !redButton.isRunning // asked for in Settings
         // Ask once; after that the user can use the button in the menu.
         if needsInputPermission && !promptedKeys { promptedKeys = true; CGRequestListenEventAccess() }
         if needsScrollPermission && !promptedScroll { promptedScroll = true; ScrollReverser.requestPermission() }
         // While a permission is missing, check again only when it can have changed: macOS announces Accessibility
         // changes, and coming back to Prism (from System Settings) covers Input Monitoring. No polling.
-        if needsInputPermission || needsScrollPermission {
+        if needsInputPermission || needsScrollPermission || needsWheelPermission || needsRedButtonPermission {
             if permissionObservers.isEmpty {
                 let recheck: @Sendable (Notification) -> Void = { _ in
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { MainActor.assumeIsolated { AppState.shared.updateTaps() } }

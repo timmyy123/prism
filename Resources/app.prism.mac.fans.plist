@@ -8,7 +8,7 @@
 	<string>Contents/Library/HelperTools/PrismFans</string>
 	<key>AssociatedBundleIdentifiers</key>
 	<string>app.prism.mac</string>
-	<!-- Started when Prism holds a fan; exits when it lets go. -->
+	<!-- Started when Prism holds a fan or keeps AWDL off; exits when it lets go of both. -->
 	<key>MachServices</key>
 	<dict>
 		<key>app.prism.mac.fans</key>

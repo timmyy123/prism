@@ -43,3 +43,88 @@ struct SwitchRow: View {
         }
     }
 }
+
+/// Prism in the menu bar. A native menu, so that its rows can hold switches, which SwiftUI's own menu shows as checkmarks.
+@MainActor
+final class MenuBarItem: NSObject {
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+
+    override init() {
+        super.init()
+        item.button?.image = PrismMark.menuBar
+        item.button?.setAccessibilityTitle("Prism")
+        let menu = NSMenu()
+        menu.addItem(row(MenuSwitch("Low-Lag Wi-Fi", \.steadyWiFi) {
+            // Without the system service it can't work yet: Cloud Gaming says how to allow it.
+            guard AppState.shared.fans.access != .on else { return }
+            AppState.shared.studioRoute = .cloud
+            MainWindow.show()
+        }))
+        menu.addItem(row(MenuSwitch("Red Button Quits Apps", \.redButtonQuits) {
+            if AppState.shared.needsRedButtonPermission { SettingsWindow.show() }
+        }))
+        menu.addItem(.separator())
+        menu.addItem(action(String(localized: "Open Prism"), #selector(open)))
+        menu.addItem(.separator())
+        menu.addItem(action(String(localized: "Quit"), #selector(quit)))
+        item.menu = menu
+    }
+
+    private func row(_ view: MenuSwitch) -> NSMenuItem {
+        let host = NSHostingView(rootView: view)
+        host.frame.size = host.fittingSize
+        host.autoresizingMask = .width
+        let row = NSMenuItem()
+        row.view = host
+        return row
+    }
+
+    private func action(_ title: String, _ selector: Selector) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: selector, keyEquivalent: "")
+        i.target = self
+        return i
+    }
+
+    @objc private func open() { MainWindow.show() }
+    @objc private func quit() { NSApp.terminate(nil) }
+}
+
+struct MenuSwitch: View {
+    let title: LocalizedStringKey
+    let setting: WritableKeyPath<AppConfig, Bool>
+    let turnedOn: () -> Void
+    init(_ title: LocalizedStringKey, _ setting: WritableKeyPath<AppConfig, Bool>, turnedOn: @escaping () -> Void) {
+        self.title = title; self.setting = setting; self.turnedOn = turnedOn
+    }
+
+    var body: some View {
+        Toggle(title, isOn: Binding(get: { AppState.shared.config[keyPath: setting] }, set: { on in
+            AppState.shared.config[keyPath: setting] = on
+            if on { turnedOn() }
+        }))
+        .toggleStyle(MenuSwitchStyle())
+    }
+}
+
+/// macOS draws a switch that is on in grey outside the key window, and a menu never is one. This one keeps its colour.
+private struct MenuSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack {
+                configuration.label
+                Spacer(minLength: 24)
+                Capsule()
+                    .fill(configuration.isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary))
+                    .frame(width: 44, height: 20)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Capsule().fill(.white).frame(width: 26, height: 16).padding(2)
+                    }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 4)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
+}

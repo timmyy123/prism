@@ -1,6 +1,6 @@
 # Prism
 
-A native macOS menu-bar app for Razer peripherals, displays and fans: layered lighting effects you can edit, on-device effects, DPI and battery, mouse-wheel correction in software or inside the mouse itself, screen brightness, colour and resolution, and fan speeds. Written in Swift and C. No Electron, no web view, no analytics, no crash reporting. Prism only goes online when you open the Chroma Gallery page.
+A native macOS menu-bar app for Razer peripherals, displays and fans: layered lighting effects you can edit, on-device effects, DPI and battery, mouse-wheel correction in software or inside the mouse itself, screen brightness, colour and resolution, and fan speeds. Written in Swift and C. No Electron, no web view, no analytics, no crash reporting. Prism only goes online when you open the Chroma Gallery page or click Install Chrome Extension.
 
 Built on the device protocol and device list from [1kc/razer-macos](https://github.com/1kc/razer-macos) (librazermacos, from OpenRazer) and the scroll-reversal technique from [pilotmoon/Scroll-Reverser](https://github.com/pilotmoon/Scroll-Reverser). Monitor control over DDC follows what [waydabber/m1ddc](https://github.com/waydabber/m1ddc) and [MonitorControl](https://github.com/MonitorControl/MonitorControl) worked out.
 
@@ -44,7 +44,12 @@ Requires macOS 26 or later.
   - True Tone, Night Shift, automatic brightness, HDR and the XDR presets, where the Mac or screen has them.
   - Virtual screens, and picture in picture of a screen or another app's window.
   - On Apple silicon, external monitors that support DDC also get their own brightness, contrast, volume and input, and the keyboard's brightness keys can control them.
-- **Fans**: speed of each fan and the Mac's temperatures, and a fixed speed per fan if you want one, or one speed for all of them. Works from what each Mac reports about its own fans; tested on a MacBook Pro (M1 Pro). The first use installs a small root service you allow in System Settings. It runs only while a fan is held, and gives the fans back to macOS when Prism quits or crashes, when the Mac sleeps, and when it gets very hot.
+- **Fans**: speed of each fan and the Mac's temperatures, and a fixed speed per fan if you want one, or one speed for all of them. Works from what each Mac reports about its own fans; tested on a MacBook Pro (M1 Pro). The first use installs a small root service you allow in System Settings. It holds a fan only while Prism asks for it, and gives the fans back to macOS when Prism quits or crashes, when the Mac sleeps, and when it gets very hot.
+- **Red button quits apps**, off until you turn it on in the menu bar menu or in Settings: closing an app's last window with the red button quits the app. It gets a normal quit request, so it can still ask about unsaved work. Finder and menu bar apps are left alone, and ⌘W works as before.
+- **Cloud Gaming**:
+  - Low-Lag Wi-Fi, also in the menu bar menu, keeps the Mac's Wi-Fi on your network. macOS otherwise leaves it almost four times a second, for about 95 ms, to look for nearby devices (AWDL), and a streamed game shows that as lag. AirDrop, Sidecar and Universal Control don't work over Wi-Fi while it is on. The same root service does this, and undoes it when Prism quits or crashes.
+  - Mouse Wheel, off until you turn it on, keeps wheel turns made while the mouse is moving. Xbox Cloud Gaming's page sends mouse input every 4 ms and keeps only the last wheel value until then, and every movement sets it to zero, so the turn is lost in every browser. While a browser is in front, Prism lets movement wait behind a turn for one screen frame and those 4 ms, then passes on all of it.
+  - Upscaling and Frame Generation is a Chrome extension for Xbox Cloud Gaming that runs without Prism ([ChromeExtension/](ChromeExtension/)). It enlarges the stream to the screen's resolution with AMD's FSR 1, and on screens of 120 Hz or more adds one predicted picture after each game frame, without holding any frame back. Prism's button downloads [ChromeExtension.zip](https://github.com/timmyy123/prism/raw/main/ChromeExtension.zip), opens Chrome's Extensions page and shows the two steps Chrome asks for on top of it.
 - **Hot-plug**: devices appear and disappear as you plug them; settings are remembered per model.
 - **Takes control back** from Razer Synapse and Razer macOS: if another app holds a device exclusively, Prism says so and offers to quit it.
 - **7 languages**: English, Español, Português (Brasil), Français, Deutsch, Русский, Italiano. Follows the system language, or pick one for Prism alone in Settings.
@@ -135,8 +140,10 @@ Opening `Prism.app` again (Finder, Spotlight), or launching with `--studio`, ope
 | REAL-NATURAL (software), scroll acceleration off | Accessibility | a mouse uses it; REAL-NATURAL (software) is the default |
 | Reactive and ripple layers | Input Monitoring | the active effect has one, and a device shows Studio effects |
 | Brightness keys on external monitors | Accessibility | you turn it on in Displays |
+| Keeping wheel turns in cloud games | Accessibility | you turn it on in Cloud Gaming and click Allow Accessibility |
+| Red button quits apps | Accessibility | you turn it on in Settings and click Allow Accessibility |
 | Picture in picture | none: you pick the screen or window in macOS's own picker | |
-| Fixed fan speeds | the background item in System Settings | you turn on fan control |
+| Fixed fan speeds, Low-Lag Wi-Fi | the background item in System Settings | you turn one of them on |
 
 None is requested otherwise, and the event hooks only exist while a feature needs them. A mouse corrected in its own firmware needs no permission at all.
 
@@ -163,7 +170,8 @@ When a device is unplugged its USB handle and work queue are released, the rende
 ```
 Sources/RazerC/        C driver (vendored) + prism_bridge.c / .h
 Sources/SMC/           fans and temperature sensors
-Sources/FanHelper/     root service that holds a fan speed
+Sources/FanHelper/     root service that holds a fan speed and keeps Wi-Fi on its network
+ChromeExtension/       upscaling and frame generation for Xbox Cloud Gaming, in WebGPU
 Sources/DDC/           display brightness and monitor settings (DDC)
 Sources/Prism/         Swift app
   Engine.swift         layered effect renderer

@@ -4,7 +4,7 @@ import ObjectiveC
 /// Display features macOS has no public API for, looked up when first used. If a macOS version drops one, the
 /// control for it disappears and nothing else changes.
 enum DisplaySystem {
-    private static func function<T>(_ framework: String, _ name: String, as: T.Type) -> T? {
+    static func function<T>(_ framework: String, _ name: String, as: T.Type) -> T? {
         guard let h = dlopen("/System/Library/PrivateFrameworks/\(framework).framework/\(framework)", RTLD_LAZY),
               let s = dlsym(h, name) else { return nil }
         return unsafeBitCast(s, to: T.self)

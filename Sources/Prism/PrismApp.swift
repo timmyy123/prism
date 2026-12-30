@@ -4,17 +4,10 @@ import AppKit
 @main
 struct PrismApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var state = AppState.shared
 
     var body: some Scene {
-        MenuBarExtra {
-            Button("Open Prism") { MainWindow.show() }
-            Divider()
-            Button("Quit") { NSApp.terminate(nil) }
-        } label: {
-            Image(nsImage: PrismMark.menuBar)
-        }
-        .menuBarExtraStyle(.menu)
+        // Prism opens its windows itself (OnDemandWindow), and its menu bar item is a MenuBarItem.
+        Settings { EmptyView() }
         .commands {
             // App menu while Prism is in the Dock.
             CommandGroup(replacing: .appSettings) {
@@ -26,14 +19,18 @@ struct PrismApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    @MainActor private lazy var menuBar = MenuBarItem()
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated {
             AppState.shared.start()
+            _ = menuBar
             if CommandLine.arguments.contains("--open") || CommandLine.arguments.contains("--studio") { MainWindow.show() }
             if CommandLine.arguments.contains("--settings") { SettingsWindow.show() }
             if CommandLine.arguments.contains("--gallery") { AppState.shared.studioRoute = .gallery; MainWindow.show() }
             if CommandLine.arguments.contains("--displays") { AppState.shared.studioRoute = .displays; MainWindow.show() }
             if CommandLine.arguments.contains("--fans") { AppState.shared.studioRoute = .fans; MainWindow.show() }
+            if CommandLine.arguments.contains("--cloud") { AppState.shared.studioRoute = .cloud; MainWindow.show() }
             // --device "Name": open the window on that device's page.
             if let i = CommandLine.arguments.firstIndex(of: "--device"), i + 1 < CommandLine.arguments.count {
                 let name = CommandLine.arguments[i + 1]

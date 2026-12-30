@@ -178,7 +178,7 @@ final class ScrollReverser: @unchecked Sendable {
     /// Real-time scheduling (as audio threads use), so a scroll is handled the moment it arrives instead of
     /// waiting for a slow or sleeping core. The callback takes microseconds, far inside the budget; a thread
     /// that overruns it is demoted by the kernel, never the other way round.
-    private static func makeRealtime() {
+    static func makeRealtime() {
         var tb = mach_timebase_info()
         mach_timebase_info(&tb)
         func ticks(_ us: Double) -> UInt32 { UInt32(us * 1000 * Double(tb.denom) / Double(tb.numer)) }

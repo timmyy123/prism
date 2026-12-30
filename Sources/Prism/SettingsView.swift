@@ -80,6 +80,15 @@ struct GeneralSettings: View {
                         SwitchRow("Launch at login", isOn: $login)
                             .onChange(of: login) { _, v in state.launchAtLogin = v }
                     }
+                    Card("Red Button") {
+                        SwitchRow("Quit an app when you close its last window", isOn: $state.config.redButtonQuits)
+                        Text("Normally the red button only closes the window and the app keeps running. With this on, the app quits too, once it has no other window open. Apps still ask about unsaved work first. ⌘W only closes the window, and Finder and menu bar apps keep running.")
+                            .font(.callout).foregroundStyle(.secondary)
+                        if state.needsRedButtonPermission {
+                            Text("This works while Prism runs and needs Accessibility access.").font(.callout).foregroundStyle(.orange)
+                            Button("Allow Accessibility") { ScrollReverser.requestPermission() }.buttonStyle(.glassProminent)
+                        }
+                    }
                     Card("Language") {
                         Picker("Language", selection: $language) {
                             ForEach(AppLanguage.allCases) { Text(verbatim: $0.name).tag($0) }

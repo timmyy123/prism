@@ -19,7 +19,15 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Prism"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-# Fan helper: a root service launchd starts only while Prism holds a fan.
+# The Chrome extension isn't part of the app: Prism's button gets this file from the repo on GitHub. Pack it again when it changed.
+T=$(mktemp -d)
+if [ -f ChromeExtension.zip ]; then unzip -q ChromeExtension.zip -d "$T"; fi
+if ! diff -rq -x .DS_Store ChromeExtension "$T/ChromeExtension" >/dev/null 2>&1; then
+  rm -f ChromeExtension.zip
+  zip -rqX ChromeExtension.zip ChromeExtension -x '*.DS_Store'
+fi
+rm -rf "$T"
+# Root helper: launchd starts it only while Prism holds a fan or keeps Wi-Fi on its network.
 HELPER="$APP/Contents/Library/HelperTools/PrismFans"
 mkdir -p "$APP/Contents/Library/HelperTools" "$APP/Contents/Library/LaunchDaemons"
 cp "$BINS/PrismFans" "$HELPER"

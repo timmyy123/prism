@@ -1,28 +1,38 @@
-// Prism's fan helper. Only root can change fan speeds, so launchd starts this small service when Prism holds
-// a fan, and it exits as soon as Prism lets go. It does one thing: hold a fan at a speed inside the fan's own
-// range, or give it back to macOS.
+// Prism's root helper. Only root can change fan speeds or switch a network interface, so launchd starts this
+// small service when Prism needs one of the two, and it exits as soon as Prism lets go of both:
 //
-// Every fan goes back to automatic when Prism quits or crashes (its connection closes), when this service is
-// stopped, when the Mac goes to sleep, and when macOS reports heavy heat.
+// - Fans: hold a fan at a speed inside the fan's own range, or give it back to macOS. Every fan goes back to
+//   automatic when Prism quits or crashes (its connection closes), when this service is stopped, when the Mac
+//   goes to sleep, and when macOS reports heavy heat.
+// - Steady Wi-Fi: keep AWDL (the device-to-device link of AirDrop, AirPlay and Sidecar) off. While it is on, the
+//   radio leaves the network for about 95 ms, almost four times a second. It comes back when Prism lets go.
 #include "prism_smc.h"
 #include <IOKit/IOMessage.h>
 #include <IOKit/pwr_mgt/IOPMLib.h>
 #include <Security/Security.h>
 #include <dispatch/dispatch.h>
 #include <fcntl.h>
+#include <net/if.h>
+#include <net/route.h>
 #include <notify.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
 #include <unistd.h>
 #include <xpc/xpc.h>
 
 #define SERVICE "app.prism.mac.fans"
 #define HELD_MARK "/var/run/app.prism.mac.fans.held" // exists while a fan is held, so a crash is cleaned up
+#define AWDL "awdl0"
+#define AWDL_MARK "/var/run/app.prism.mac.awdl.off" // the same for AWDL
 #define HEAVY_HEAT 2                                 // OSThermalNotification: 0 nominal, 1 moderate, 2 heavy
 
 static float held[10]; // rpm per fan, 0 = automatic
-static xpc_connection_t client;
+static xpc_connection_t client;      // the connection that holds fans
+static xpc_connection_t wifi_client; // the connection that holds AWDL off
 static dispatch_queue_t queue;
 
 static bool any_held(void) {
@@ -50,7 +60,72 @@ static bool hold_fan(int fan, float rpm) {
     return false;
 }
 
+/// Turns AWDL on or off. True if it is that way now.
+static bool awdl_set(bool on) {
+    int s = socket(AF_INET, SOCK_DGRAM, 0);
+    if (s < 0) return false;
+    struct ifreq r = {0};
+    strlcpy(r.ifr_name, AWDL, sizeof r.ifr_name);
+    bool ok = ioctl(s, SIOCGIFFLAGS, &r) == 0;
+    if (ok && !!(r.ifr_flags & IFF_UP) != on) {
+        r.ifr_flags = (short)(on ? r.ifr_flags | IFF_UP : r.ifr_flags & ~IFF_UP);
+        ok = ioctl(s, SIOCSIFFLAGS, &r) == 0;
+    }
+    close(s);
+    return ok;
+}
+
+/// The kernel announces every interface change on a routing socket, so nothing is polled: AirPlay or AirDrop
+/// turning AWDL on wakes this service, which turns it off again.
+static dispatch_source_t awdl_watch;
+
+static void awdl_changed(int s) {
+    union { struct rt_msghdr rt; struct if_msghdr interface; char bytes[2048]; } m;
+    bool on = false;
+    while (recv(s, &m, sizeof m, MSG_DONTWAIT) >= (ssize_t)sizeof m.interface) {
+        if (m.rt.rtm_type == RTM_IFINFO && m.interface.ifm_index == if_nametoindex(AWDL)) on = m.interface.ifm_flags & IFF_UP;
+    }
+    if (!on) return;
+    // Something that insists gets one answer a tenth of a second, not a race.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), queue, ^{ if (awdl_watch) awdl_set(false); });
+}
+
+static void release_awdl(void) {
+    if (!awdl_watch) return;
+    dispatch_source_cancel(awdl_watch);
+    dispatch_release(awdl_watch);
+    awdl_watch = NULL;
+    if (awdl_set(true)) unlink(AWDL_MARK);
+}
+
+static bool hold_awdl(void) {
+    if (awdl_watch) return awdl_set(false);
+    int s = socket(PF_ROUTE, SOCK_RAW, 0);
+    if (s < 0) return false;
+    int f = open(AWDL_MARK, O_CREAT | O_WRONLY | O_NOFOLLOW, 0600);
+    if (f >= 0) close(f);
+    awdl_watch = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, (uintptr_t)s, 0, queue);
+    dispatch_source_set_event_handler(awdl_watch, ^{ awdl_changed(s); });
+    dispatch_source_set_cancel_handler(awdl_watch, ^{ close(s); });
+    dispatch_resume(awdl_watch);
+    if (awdl_set(false)) return true;
+    release_awdl();
+    return false;
+}
+
 static void handle(xpc_connection_t from, xpc_object_t msg) {
+    if (xpc_dictionary_get_value(msg, "steadyWiFi")) {
+        wifi_client = from;
+        bool done = true;
+        if (xpc_dictionary_get_bool(msg, "steadyWiFi")) done = hold_awdl(); else release_awdl();
+        xpc_object_t answer = xpc_dictionary_create_reply(msg);
+        if (!answer) return;
+        xpc_dictionary_set_bool(answer, "ok", done);
+        xpc_connection_send_message(from, answer);
+        xpc_release(answer);
+        return;
+    }
+    client = from;
     int64_t fan = xpc_dictionary_get_int64(msg, "fan");
     double rpm = xpc_dictionary_get_double(msg, "rpm");
     bool ok = fan >= 0 && fan < smc_fan_count() && (rpm > 0 ? hold_fan((int)fan, (float)rpm) : release_fan((int)fan));
@@ -90,6 +165,7 @@ static void power_changed(void *ctx, io_service_t service, natural_t message, vo
 
 static void stop(void) {
     release_all();
+    release_awdl();
     exit(0);
 }
 
@@ -105,6 +181,8 @@ int main(void) {
         smc_release();
         unlink(HELD_MARK);
     }
+
+    if (access(AWDL_MARK, F_OK) == 0 && awdl_set(true)) unlink(AWDL_MARK);
 
     signal(SIGTERM, SIG_IGN);
     dispatch_source_t term = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGTERM, 0, queue);
@@ -139,10 +217,12 @@ int main(void) {
         xpc_retain(peer);
         xpc_connection_set_event_handler(peer, ^(xpc_object_t event) {
             if (xpc_get_type(event) == XPC_TYPE_DICTIONARY) {
-                client = peer; // it passed the signature check
-                handle(peer, event);
-            } else if (event == XPC_ERROR_CONNECTION_INVALID && (!client || client == peer)) {
-                stop(); // Prism let go, quit or crashed
+                handle(peer, event); // it passed the signature check
+            } else if (event == XPC_ERROR_CONNECTION_INVALID) {
+                // Prism let go, quit or crashed
+                if (client == peer) { release_all(); client = NULL; }
+                if (wifi_client == peer) { release_awdl(); wifi_client = NULL; }
+                if (!client && !wifi_client) stop();
             }
         });
         xpc_connection_resume(peer);

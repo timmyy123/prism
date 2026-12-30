@@ -3,7 +3,7 @@ import AppKit
 import UniformTypeIdentifiers
 
 enum Route: Hashable {
-    case effect(UUID), device(UInt32), gallery, displays, fans
+    case effect(UUID), device(UInt32), gallery, displays, fans, cloud
 }
 
 /// The app window: devices first, then the Studio (layered effects across devices, like Chroma Studio).
@@ -47,6 +47,7 @@ struct MainView: View {
                 Section("This Mac") {
                     Text("Displays").tag(Route.displays)
                     if state.fans.count > 0 { Text("Fans").tag(Route.fans) }
+                    Text("Cloud Gaming").tag(Route.cloud)
                 }
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
@@ -129,6 +130,7 @@ struct MainView: View {
             case .gallery: GalleryView(model: gallery)
             case .displays: DisplaysView()
             case .fans: FansView()
+            case .cloud: CloudGamingView()
             case .device(let loc):
                 if let d = state.devices.first(where: { $0.location == loc }) { DeviceView(device: d).id(loc) }
                 else { Text("Device disconnected").foregroundStyle(.secondary) }
