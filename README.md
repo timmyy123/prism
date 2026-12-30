@@ -18,6 +18,7 @@ Requires macOS 26 or later.
 
 ## What makes Prism different
 
+- **One native app instead of several.** Prism does lighting, scroll correction, displays and fans in one Swift app that uses 22 MB with its window closed. Just the two apps it replaces for lighting and scrolling used 161 MB together, so that is about 140 MB less, or one seventh ([how it was measured](#memory-one-app-instead-of-several)).
 - **Corrects the mouse wheel inside the mouse.** On Razer mice with onboard memory, "REAL-NATURAL (firmware)" swaps what the mouse's own firmware sends for wheel up and wheel down, in its stored profile. After that nothing runs on the Mac: no event hook, no permission, no app. It survives unplugging, and one click restores the factory setting.
 - **Opinionated scrolling.** Apple's default mouse direction (it calls it "natural") is ANTI-HUMAN, so every mouse wheel scrolls REAL-NATURAL from the first launch. Trackpads stay exactly as Apple ships them, and there is deliberately no switch to reverse them.
 - **Polling rate is always the highest.** It is not a setting: any mouse or keyboard reading below 1000 Hz is raised to 1000 Hz when it connects, and nothing is ever lowered (2000 to 8000 Hz devices are left alone). The device page shows the rate and says so.
@@ -54,6 +55,19 @@ Requires macOS 26 or later.
 ## Benchmarks
 
 Measured on an Apple M1 Pro (32 GB), macOS 27.3, with a Razer Orochi V2 and a Razer Huntsman attached.
+
+### Memory: one app instead of several
+
+| Job | Separate apps | Memory | Processes |
+|---|---|---|---|
+| Razer lighting | Razer macOS (Electron) | 131 MB | 4 |
+| Scroll correction | Scroll Reverser | 30 MB | 1 |
+| **Both** | | **161 MB** | **5** |
+| **Both, plus displays and fans** | **Prism** | **22 MB** | **2** |
+
+- Prism's 22 MB is the app (18 MB) and its fan service (4 MB), with a custom effect streaming, scroll correction on, both fans at a fixed speed and the window closed. The fan service only runs while a fan is held.
+- An open Studio window brings the app to about 60 MB while it is open.
+- Separate fan and display apps were not measured, so they are not in the 161 MB. Using them would add to it.
 
 ### Scroll correction: Prism vs Scroll Reverser
 
