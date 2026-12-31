@@ -77,13 +77,13 @@ final class RedButton: @unchecked Sendable {
         }
         queue.asyncAfter(deadline: .now() + wait) {
             guard let open = Self.windows(of: w.element) else { return }
-            if open.contains(where: { CFEqual($0, w.window) }) { self.follow(w, checks: checks.dropFirst()) } else { self.closed(w) }
+            if Self.gone(w, open) { self.closed(w) } else { self.follow(w, checks: checks.dropFirst()) }
         }
     }
 
     private func answered() {
         guard let a = asking, let open = Self.windows(of: a.window.element), Date().timeIntervalSince(a.since) < 120 else { asking = nil; return }
-        if !open.contains(where: { CFEqual($0, a.window.window) }) {
+        if Self.gone(a.window, open) {
             asking = nil
             closed(a.window)
         } else if !Self.asks(a.window.element, a.window.window) {
@@ -94,8 +94,8 @@ final class RedButton: @unchecked Sendable {
     private func closed(_ w: Window) {
         // Some apps open another window in place of the one that closed.
         queue.asyncAfter(deadline: .now() + 0.4) {
-            guard !w.app.isTerminated, Self.quits(w.app), let open = Self.windows(of: w.element), !open.contains(where: Self.counts),
-                  !Self.hasWindowElsewhere(w.app.processIdentifier) else { return }
+            guard !w.app.isTerminated, Self.quits(w.app), let open = Self.windows(of: w.element), Self.gone(w, open),
+                  !open.contains(where: { Self.counts($0) && !CFEqual($0, w.window) }), !Self.hasWindowElsewhere(w.app.processIdentifier) else { return }
             w.app.terminate()
         }
     }
@@ -120,6 +120,11 @@ final class RedButton: @unchecked Sendable {
     /// Panels and overlays don't keep an app open.
     private static func counts(_ window: AXUIElement) -> Bool {
         [kAXStandardWindowSubrole, kAXDialogSubrole].contains(value(window, kAXSubroleAttribute) as? String)
+    }
+
+    /// Closed, or hidden together with the app, which is what Discord does instead of closing its window.
+    private static func gone(_ w: Window, _ open: [AXUIElement]) -> Bool {
+        !open.contains { CFEqual($0, w.window) } || (value(w.element, kAXHiddenAttribute) as? Bool == true && !asks(w.element, w.window))
     }
 
     private static func asks(_ app: AXUIElement, _ window: AXUIElement) -> Bool {
