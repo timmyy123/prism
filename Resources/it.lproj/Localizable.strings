@@ -129,7 +129,6 @@
 "Keep" = "Mantieni";
 "Keep all fans at the same speed" = "Mantieni tutte le ventole alla stessa velocità";
 "Keep this change?" = "Mantenere questa modifica?";
-"Keep wheel turns while the mouse moves" = "Conserva gli scatti della rotella mentre muovi il mouse";
 "Keep Wi-Fi on your network" = "Mantieni il Wi-Fi sulla tua rete";
 "Keyboard" = "Tastiera";
 "Keyboard %d×%d" = "Tastiera %d×%d";
@@ -181,6 +180,7 @@
 "Ocean Ripple" = "Onde dell'oceano";
 "Off" = "Spento";
 "On" = "Attivo";
+"On a Mac, holding Shift turns the mouse wheel sideways. In a game where you sprint with Shift, the wheel then doesn't switch weapons. With this on, the wheel keeps going up and down in your browser, on web pages too." = "Sul Mac, tenendo premuto Maiuscole la rotella del mouse scorre di lato. In un gioco in cui corri con Maiuscole, la rotella non cambia più arma. Con questa opzione la rotella continua a scorrere su e giù nel browser, anche nelle pagine web.";
 "On-device effect" = "Effetto sul dispositivo";
 "One" = "Uno";
 "Only my devices" = "Solo i miei dispositivi";
@@ -274,6 +274,7 @@
 "Studio effect" = "Effetto Studio";
 "Studio effects" = "Effetti Studio";
 "Sunset" = "Tramonto";
+"Switch weapons while holding Shift" = "Cambia arma con Maiuscole premuto";
 "Synapse" = "Synapse";
 "System default" = "Come il sistema";
 "Temperatures" = "Temperature";
@@ -317,4 +318,3 @@
 "Wheel" = "Ruota dei colori";
 "While this is on, AirDrop, Sidecar, Universal Control and other direct links to nearby devices don't work over Wi-Fi. They come back when you turn it off or quit Prism." = "Finché è attivo, AirDrop, Sidecar, Controllo universale e gli altri collegamenti diretti con dispositivi vicini non funzionano via Wi-Fi. Tornano quando lo disattivi o chiudi Prism.";
 "Writing to the mouse…" = "Scrittura nel mouse…";
-"Xbox Cloud Gaming can lose a wheel turn made while the mouse is moving, in every browser, so your weapon doesn't switch. With this on, the movement right after a turn waits about a hundredth of a second and the game gets both." = "Xbox Cloud Gaming può perdere uno scatto della rotella fatto mentre il mouse si muove, in qualsiasi browser, e così l'arma non cambia. Con questa opzione il movimento subito dopo lo scatto aspetta circa un centesimo di secondo e il gioco riceve entrambi.";

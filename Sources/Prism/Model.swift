@@ -448,7 +448,7 @@ struct AppConfig: Codable, Equatable {
     var fanSync = false
     /// Keep Wi-Fi from pausing to look for nearby devices.
     var steadyWiFi = false
-    /// For playing: keep wheel turns that a streamed game in a browser loses while the mouse moves.
+    /// For playing: the wheel keeps going up and down in a browser while Shift is held.
     var steadyWheel = false
     /// Closing an app's last window with the red button quits the app.
     var redButtonQuits = false

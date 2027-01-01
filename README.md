@@ -48,7 +48,7 @@ Requires macOS 26 or later.
 - **Red button quits apps**, off until you turn it on in the menu bar menu or in Settings: closing an app's last window with the red button quits the app. It gets a normal quit request, so it can still ask about unsaved work. Finder and menu bar apps are left alone, and ⌘W works as before.
 - **Cloud Gaming**:
   - Low-Lag Wi-Fi, also in the menu bar menu, keeps the Mac's Wi-Fi on your network. macOS otherwise leaves it almost four times a second, for about 95 ms, to look for nearby devices (AWDL), and a streamed game shows that as lag. AirDrop, Sidecar and Universal Control don't work over Wi-Fi while it is on. The same root service does this, and undoes it when Prism quits or crashes.
-  - Mouse Wheel, off until you turn it on, keeps wheel turns made while the mouse is moving. Xbox Cloud Gaming's page sends mouse input every 4 ms and keeps only the last wheel value until then, and every movement sets it to zero, so the turn is lost in every browser. While a browser is in front, Prism lets movement wait behind a turn for one screen frame and those 4 ms, then passes on all of it.
+  - Mouse Wheel, off until you turn it on, lets the wheel switch weapons while Shift is held. With Shift down macOS turns a wheel turn sideways, Xbox Cloud Gaming passes it on that way, and a shooter that sprints with Shift ignores it. While a browser is in front, Prism takes Shift off the wheel event, so the game gets a normal turn. The scroll hook it already has does this, and mouse movement never passes through it.
   - Upscaling and Frame Generation is a Chrome extension for Xbox Cloud Gaming that runs without Prism ([ChromeExtension/](ChromeExtension/)). It enlarges the stream to the screen's resolution with AMD's FSR 1, and on screens of 120 Hz or more adds one predicted picture after each game frame, without holding any frame back. Prism's button downloads [ChromeExtension.zip](https://github.com/timmyy123/prism/raw/main/ChromeExtension.zip), opens Chrome's Extensions page and shows the two steps Chrome asks for on top of it.
 - **Hot-plug**: devices appear and disappear as you plug them; settings are remembered per model.
 - **Takes control back** from Razer Synapse and Razer macOS: if another app holds a device exclusively, Prism says so and offers to quit it.
@@ -140,7 +140,7 @@ Opening `Prism.app` again (Finder, Spotlight), or launching with `--studio`, ope
 | REAL-NATURAL (software), scroll acceleration off | Accessibility | a mouse uses it; REAL-NATURAL (software) is the default |
 | Reactive and ripple layers | Input Monitoring | the active effect has one, and a device shows Studio effects |
 | Brightness keys on external monitors | Accessibility | you turn it on in Displays |
-| Keeping wheel turns in cloud games | Accessibility | you turn it on in Cloud Gaming and click Allow Accessibility |
+| Switching weapons with Shift held in cloud games | Accessibility | you turn it on in Cloud Gaming and click Allow Accessibility |
 | Red button quits apps | Accessibility | you turn it on in Settings and click Allow Accessibility |
 | Picture in picture | none: you pick the screen or window in macOS's own picker | |
 | Fixed fan speeds, Low-Lag Wi-Fi | the background item in System Settings | you turn one of them on |

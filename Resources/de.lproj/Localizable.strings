@@ -129,7 +129,6 @@
 "Keep" = "Behalten";
 "Keep all fans at the same speed" = "Alle Lüfter auf derselben Drehzahl halten";
 "Keep this change?" = "Diese Änderung behalten?";
-"Keep wheel turns while the mouse moves" = "Raddrehungen auch bei bewegter Maus erhalten";
 "Keep Wi-Fi on your network" = "WLAN in deinem Netzwerk halten";
 "Keyboard" = "Tastatur";
 "Keyboard %d×%d" = "Tastatur %d×%d";
@@ -181,6 +180,7 @@
 "Ocean Ripple" = "Ozeanwellen";
 "Off" = "Aus";
 "On" = "Ein";
+"On a Mac, holding Shift turns the mouse wheel sideways. In a game where you sprint with Shift, the wheel then doesn't switch weapons. With this on, the wheel keeps going up and down in your browser, on web pages too." = "Auf dem Mac scrollt das Mausrad seitwärts, solange du die Umschalttaste hältst. In einem Spiel, in dem du mit der Umschalttaste sprintest, wechselt das Rad dann die Waffe nicht. Ist diese Option an, scrollt das Rad im Browser weiter nach oben und unten, auch auf Webseiten.";
 "On-device effect" = "Effekt auf dem Gerät";
 "One" = "Eine";
 "Only my devices" = "Nur meine Geräte";
@@ -274,6 +274,7 @@
 "Studio effect" = "Studio-Effekt";
 "Studio effects" = "Studio-Effekte";
 "Sunset" = "Sonnenuntergang";
+"Switch weapons while holding Shift" = "Waffe bei gedrückter Umschalttaste wechseln";
 "Synapse" = "Synapse";
 "System default" = "Wie System";
 "Temperatures" = "Temperaturen";
@@ -317,4 +318,3 @@
 "Wheel" = "Farbrad";
 "While this is on, AirDrop, Sidecar, Universal Control and other direct links to nearby devices don't work over Wi-Fi. They come back when you turn it off or quit Prism." = "Solange das an ist, funktionieren AirDrop, Sidecar, Nahtlose Steuerung und andere direkte Verbindungen zu Geräten in der Nähe nicht über WLAN. Sie sind wieder da, sobald du es ausschaltest oder Prism beendest.";
 "Writing to the mouse…" = "Wird in die Maus geschrieben…";
-"Xbox Cloud Gaming can lose a wheel turn made while the mouse is moving, in every browser, so your weapon doesn't switch. With this on, the movement right after a turn waits about a hundredth of a second and the game gets both." = "Xbox Cloud Gaming kann eine Raddrehung verlieren, wenn sich dabei die Maus bewegt, und zwar in jedem Browser. Dann wechselt die Waffe nicht. Ist das hier an, wartet die Bewegung direkt nach der Drehung etwa eine Hundertstelsekunde, und beides kommt im Spiel an.";

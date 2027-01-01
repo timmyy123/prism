@@ -129,7 +129,6 @@
 "Keep" = "Оставить";
 "Keep all fans at the same speed" = "Одинаковая скорость всех вентиляторов";
 "Keep this change?" = "Оставить это изменение?";
-"Keep wheel turns while the mouse moves" = "Не терять прокрутку колёсика при движении мыши";
 "Keep Wi-Fi on your network" = "Удерживать Wi-Fi в вашей сети";
 "Keyboard" = "Клавиатура";
 "Keyboard %d×%d" = "Клавиатура %d×%d";
@@ -181,6 +180,7 @@
 "Ocean Ripple" = "Океанская рябь";
 "Off" = "Выкл.";
 "On" = "Вкл.";
+"On a Mac, holding Shift turns the mouse wheel sideways. In a game where you sprint with Shift, the wheel then doesn't switch weapons. With this on, the wheel keeps going up and down in your browser, on web pages too." = "На Mac при удержании Shift колёсико мыши прокручивает вбок. Если в игре вы бегаете с зажатым Shift, колёсико перестаёт менять оружие. С этой настройкой колёсико в браузере продолжает прокручивать вверх и вниз, в том числе на веб-страницах.";
 "On-device effect" = "Эффект устройства";
 "One" = "Один";
 "Only my devices" = "Только мои устройства";
@@ -274,6 +274,7 @@
 "Studio effect" = "Эффект Studio";
 "Studio effects" = "Эффекты Studio";
 "Sunset" = "Закат";
+"Switch weapons while holding Shift" = "Смена оружия при нажатой клавише Shift";
 "Synapse" = "Synapse";
 "System default" = "Как в системе";
 "Temperatures" = "Температура";
@@ -317,4 +318,3 @@
 "Wheel" = "Цветовое колесо";
 "While this is on, AirDrop, Sidecar, Universal Control and other direct links to nearby devices don't work over Wi-Fi. They come back when you turn it off or quit Prism." = "Пока это включено, AirDrop, Sidecar, Универсальное управление и другие прямые соединения с устройствами поблизости не работают по Wi-Fi. Они вернутся, когда вы выключите функцию или завершите Prism.";
 "Writing to the mouse…" = "Запись в мышь…";
-"Xbox Cloud Gaming can lose a wheel turn made while the mouse is moving, in every browser, so your weapon doesn't switch. With this on, the movement right after a turn waits about a hundredth of a second and the game gets both." = "Xbox Cloud Gaming в любом браузере может потерять прокрутку колёсика, если мышь в этот момент движется, и оружие не сменится. Когда это включено, движение сразу после прокрутки ждёт около сотой доли секунды, и игра получает и то и другое.";

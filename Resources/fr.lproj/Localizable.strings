@@ -129,7 +129,6 @@
 "Keep" = "Garder";
 "Keep all fans at the same speed" = "Garder tous les ventilateurs à la même vitesse";
 "Keep this change?" = "Garder ce changement ?";
-"Keep wheel turns while the mouse moves" = "Garder les coups de molette quand la souris bouge";
 "Keep Wi-Fi on your network" = "Garder le Wi-Fi sur votre réseau";
 "Keyboard" = "Clavier";
 "Keyboard %d×%d" = "Clavier %d×%d";
@@ -181,6 +180,7 @@
 "Ocean Ripple" = "Ondes océaniques";
 "Off" = "Désactivé";
 "On" = "Activé";
+"On a Mac, holding Shift turns the mouse wheel sideways. In a game where you sprint with Shift, the wheel then doesn't switch weapons. With this on, the wheel keeps going up and down in your browser, on web pages too." = "Sur un Mac, maintenir la touche Maj fait défiler la molette sur le côté. Dans un jeu où vous sprintez avec Maj, la molette ne change alors plus d'arme. Avec cette option, la molette continue de défiler de haut en bas dans le navigateur, y compris sur les pages web.";
 "On-device effect" = "Effet intégré";
 "One" = "Une";
 "Only my devices" = "Mes périphériques seulement";
@@ -274,6 +274,7 @@
 "Studio effect" = "Effet Studio";
 "Studio effects" = "Effets Studio";
 "Sunset" = "Coucher de soleil";
+"Switch weapons while holding Shift" = "Changer d'arme avec la touche Maj enfoncée";
 "Synapse" = "Synapse";
 "System default" = "Comme le système";
 "Temperatures" = "Températures";
@@ -317,4 +318,3 @@
 "Wheel" = "Roue chromatique";
 "While this is on, AirDrop, Sidecar, Universal Control and other direct links to nearby devices don't work over Wi-Fi. They come back when you turn it off or quit Prism." = "Tant que cette option est activée, AirDrop, Sidecar, Contrôle universel et les autres liaisons directes avec des appareils proches ne marchent pas en Wi-Fi. Tout revient quand vous la désactivez ou quittez Prism.";
 "Writing to the mouse…" = "Écriture dans la souris…";
-"Xbox Cloud Gaming can lose a wheel turn made while the mouse is moving, in every browser, so your weapon doesn't switch. With this on, the movement right after a turn waits about a hundredth of a second and the game gets both." = "Xbox Cloud Gaming peut perdre un coup de molette donné pendant que la souris bouge, dans tous les navigateurs, et l'arme ne change pas. Avec cette option, le mouvement qui suit attend environ un centième de seconde et le jeu reçoit les deux.";

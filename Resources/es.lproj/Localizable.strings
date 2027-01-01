@@ -129,7 +129,6 @@
 "Keep" = "Mantener";
 "Keep all fans at the same speed" = "Mantener todos los ventiladores a la misma velocidad";
 "Keep this change?" = "¿Mantener este cambio?";
-"Keep wheel turns while the mouse moves" = "Conservar los giros de la rueda mientras mueves el ratón";
 "Keep Wi-Fi on your network" = "Mantener el Wi-Fi en tu red";
 "Keyboard" = "Teclado";
 "Keyboard %d×%d" = "Teclado %d×%d";
@@ -181,6 +180,7 @@
 "Ocean Ripple" = "Ondas del océano";
 "Off" = "Apagado";
 "On" = "Activada";
+"On a Mac, holding Shift turns the mouse wheel sideways. In a game where you sprint with Shift, the wheel then doesn't switch weapons. With this on, the wheel keeps going up and down in your browser, on web pages too." = "En un Mac, al mantener pulsada la tecla Mayúsculas la rueda del ratón se desplaza de lado. En un juego donde corres con Mayúsculas, la rueda deja de cambiar de arma. Con esta opción, la rueda sigue moviéndose arriba y abajo en el navegador, también en las páginas web.";
 "On-device effect" = "Efecto en el dispositivo";
 "One" = "Uno";
 "Only my devices" = "Solo mis dispositivos";
@@ -274,6 +274,7 @@
 "Studio effect" = "Efecto de Studio";
 "Studio effects" = "Efectos de Studio";
 "Sunset" = "Atardecer";
+"Switch weapons while holding Shift" = "Cambiar de arma con Mayúsculas pulsada";
 "Synapse" = "Synapse";
 "System default" = "Igual que el sistema";
 "Temperatures" = "Temperaturas";
@@ -317,4 +318,3 @@
 "Wheel" = "Rueda de color";
 "While this is on, AirDrop, Sidecar, Universal Control and other direct links to nearby devices don't work over Wi-Fi. They come back when you turn it off or quit Prism." = "Mientras está activado, AirDrop, Sidecar, Control Universal y otras conexiones directas con dispositivos cercanos no funcionan por Wi-Fi. Vuelven al desactivarlo o al salir de Prism.";
 "Writing to the mouse…" = "Escribiendo en el ratón…";
-"Xbox Cloud Gaming can lose a wheel turn made while the mouse is moving, in every browser, so your weapon doesn't switch. With this on, the movement right after a turn waits about a hundredth of a second and the game gets both." = "Xbox Cloud Gaming puede perder un giro de la rueda hecho mientras mueves el ratón, en cualquier navegador, y entonces no cambias de arma. Con esta opción, el movimiento justo después del giro espera una centésima de segundo, más o menos, y el juego recibe ambos.";

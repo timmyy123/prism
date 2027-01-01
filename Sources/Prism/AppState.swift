@@ -54,7 +54,7 @@ final class AppState {
     @ObservationIgnored private let manager = DeviceManager()
     @ObservationIgnored private let keys = KeyListener()
     @ObservationIgnored private let scroll = ScrollReverser()
-    @ObservationIgnored private let wheel = SteadyWheel()
+    @ObservationIgnored private lazy var wheel = SteadyWheel(scroll)
     @ObservationIgnored private let redButton = RedButton()
     @ObservationIgnored private let mouseWatcher = MouseWatcher()
     @ObservationIgnored private var saveWork: DispatchWorkItem?
@@ -438,13 +438,13 @@ final class AppState {
         let wantKeys = config.lightingOn && (config.active?.needsInput ?? false) && !streamed.isEmpty
         if wantKeys { keys.start() } else { keys.stop() }
         let rules = scrollRules()
-        scroll.update(deviceRules: rules)
+        scroll.update(deviceRules: rules, needed: config.steadyWheel)
         wheel.update(on: config.steadyWheel)
         redButton.update(on: config.redButtonQuits)
         needsInputPermission = wantKeys && !keys.isRunning
         let wantScroll = rules.values.contains(where: \.active)
         needsScrollPermission = wantScroll && !scroll.isRunning
-        needsWheelPermission = config.steadyWheel && !wheel.isRunning // asked for in Cloud Gaming
+        needsWheelPermission = config.steadyWheel && !scroll.isRunning // asked for in Cloud Gaming
         needsRedButtonPermission = config.redButtonQuits && !redButton.isRunning // asked for in Settings
         // Ask once; after that the user can use the button in the menu.
         if needsInputPermission && !promptedKeys { promptedKeys = true; CGRequestListenEventAccess() }

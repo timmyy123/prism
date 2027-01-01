@@ -126,6 +126,12 @@ final class ScrollReverser: @unchecked Sendable {
         set { lock.withLock { rules = newValue } }
     }
     private var rules: [UInt32: Rule] = [:]
+    /// Keep a mouse wheel going up and down while Shift is held, which macOS otherwise turns sideways.
+    var staysUpright: Bool {
+        get { lock.withLock { upright } }
+        set { lock.withLock { upright = newValue } }
+    }
+    private var upright = false
     private let lock = NSLock()
     /// macOS turns one unaccelerated line into 10 points.
     private static let pointsPerLine: Int64 = 10
@@ -138,9 +144,10 @@ final class ScrollReverser: @unchecked Sendable {
 
     var isRunning: Bool { port != nil }
 
-    func update(deviceRules rules: [UInt32: Rule]) {
+    /// `needed`: something besides the rules uses the hook.
+    func update(deviceRules rules: [UInt32: Rule], needed: Bool = false) {
         deviceRules = rules
-        if rules.values.contains(where: \.active) { start() } else { stop() }
+        if needed || rules.values.contains(where: \.active) { start() } else { stop() }
     }
 
     func start() {
@@ -197,11 +204,13 @@ final class ScrollReverser: @unchecked Sendable {
         source = nil; port = nil; loop = nil
     }
 
-    private func handle(_ e: CGEvent) {
+    func handle(_ e: CGEvent) {
         let continuous = e.getIntegerValueField(.scrollWheelEventIsContinuous) != 0
         let src = source(prism_scroll_sender(e), continuous: continuous)
         if src.trackpad { return } // trackpads are never touched
-        let rule = src.location.flatMap { deviceRules[$0] } ?? Rule(reverse: true)
+        if staysUpright, !continuous { Self.stayUpright(e) }
+        let all = deviceRules
+        let rule = src.location.flatMap { all[$0] } ?? Rule(reverse: all.values.contains(where: \.active))
         let rv = rule.reverse
         let rh = false
         let vm: Int64 = rv ? -1 : 1, hm: Int64 = rh ? -1 : 1
@@ -243,6 +252,24 @@ final class ScrollReverser: @unchecked Sendable {
             e.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: p2 * hm)
         }
         prism_scroll_scale_hid(e, Double(vm), Double(hm))
+    }
+
+    /// An app turns a wheel event with Shift on it sideways when it receives it, so Shift comes off. One that is already
+    /// sideways goes back up and down.
+    static func stayUpright(_ e: CGEvent) {
+        guard e.flags.contains(.maskShift) else { return }
+        // The left and right key's own bits too.
+        e.flags = CGEventFlags(rawValue: e.flags.rawValue & ~(CGEventFlags.maskShift.rawValue | 0x6))
+        let lines = e.getIntegerValueField(.scrollWheelEventDeltaAxis2), fixed = e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2)
+        let points = e.getIntegerValueField(.scrollWheelEventPointDeltaAxis2)
+        guard fixed != 0 || lines != 0, e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1) == 0 else { return }
+        // DeltaAxis first: writing it makes macOS recompute the others on its own curve.
+        e.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: lines)
+        e.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: fixed)
+        e.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: points)
+        e.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: 0)
+        e.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: 0)
+        e.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: 0)
     }
 
     /// Looks the HID sender up in the I/O Registry once: trackpad or not, and which USB device it is.

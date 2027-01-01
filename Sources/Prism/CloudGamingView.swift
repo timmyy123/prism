@@ -30,8 +30,8 @@ struct CloudGamingView: View {
                         }
                     }
                     Card("Mouse Wheel") {
-                        SwitchRow("Keep wheel turns while the mouse moves", isOn: $state.config.steadyWheel)
-                        Text("Xbox Cloud Gaming can lose a wheel turn made while the mouse is moving, in every browser, so your weapon doesn't switch. With this on, the movement right after a turn waits about a hundredth of a second and the game gets both.")
+                        SwitchRow("Switch weapons while holding Shift", isOn: $state.config.steadyWheel)
+                        Text("On a Mac, holding Shift turns the mouse wheel sideways. In a game where you sprint with Shift, the wheel then doesn't switch weapons. With this on, the wheel keeps going up and down in your browser, on web pages too.")
                             .font(.callout).foregroundStyle(.secondary)
                         if state.needsWheelPermission {
                             Text("This works while Prism runs and needs Accessibility access.").font(.callout).foregroundStyle(.orange)
