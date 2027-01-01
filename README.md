@@ -9,8 +9,8 @@ Built on the device protocol and device list from [1kc/razer-macos](https://gith
 | Build | Size | Link (always the newest release) |
 |---|---|---|
 | Apple silicon (arm64) | 1.3 MB DMG | [llmhub.com.au/prism/download/arm64](https://llmhub.com.au/prism/download/arm64) |
-| Intel (x64) | 1.3 MB DMG | [llmhub.com.au/prism/download/x64](https://llmhub.com.au/prism/download/x64) |
-| Universal (both) | 2.0 MB DMG | [llmhub.com.au/prism/download](https://llmhub.com.au/prism/download) |
+| Intel (x64) | 1.4 MB DMG | [llmhub.com.au/prism/download/x64](https://llmhub.com.au/prism/download/x64) |
+| Universal (both) | 2.1 MB DMG | [llmhub.com.au/prism/download](https://llmhub.com.au/prism/download) |
 
 Every release on the [Releases page](https://github.com/timmyy123/prism/releases) has `Prism-<version>-arm64.dmg`, `Prism-<version>-x64.dmg`, `Prism-<version>-universal.dmg` and a `SHA256SUMS.txt`. All are signed with a Developer ID and notarized by Apple.
 
