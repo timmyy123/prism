@@ -3,6 +3,8 @@
 "%@ copy" = "%@ Kopie";
 "%@ is also controlling this Mac's fans. Quit it so the two don't fight." = "%@ steuert ebenfalls die Lüfter dieses Mac. Beende die App, damit sich beide nicht stören.";
 "%@ is controlling your Razer devices and overrides Prism's lighting." = "%@ steuert deine Razer-Geräte und überschreibt die Beleuchtung von Prism.";
+"%@, full range, %d-bit" = "%@, voller Bereich, %d Bit";
+"%@, limited range, %d-bit" = "%@, begrenzter Bereich, %d Bit";
 "%d profiles" = "%d Profile";
 "%d%% charging" = "%d%% lädt";
 "0 overhead: stored in the mouse's firmware. Works without Prism and on any computer you plug it into. Pick another option to restore the factory setting." = "0 Overhead: in der Firmware der Maus gespeichert. Funktioniert ohne Prism und an jedem Computer, an den du sie anschließt. Wähle eine andere Option, um die Werkseinstellung wiederherzustellen.";
@@ -14,6 +16,7 @@
 "Accessory" = "Zubehör";
 "Active" = "Aktiv";
 "Add" = "Addieren";
+"Add every size to macOS" = "Alle Größen zu macOS hinzufügen";
 "Add Layer" = "Ebene hinzufügen";
 "Add the Extension to Chrome" = "Erweiterung zu Chrome hinzufügen";
 "Add Virtual Screen" = "Virtuelles Display hinzufügen";
@@ -62,6 +65,7 @@
 "Colour 1" = "Farbe 1";
 "Colour 2" = "Farbe 2";
 "Colour on every screen" = "Farbe auf allen Displays";
+"Colour signal" = "Farbsignal";
 "Colours" = "Farben";
 "Connect" = "Verbinden";
 "Contrast" = "Kontrast";
@@ -70,7 +74,6 @@
 "Current speed" = "Aktuelle Drehzahl";
 "Custom" = "Eigene";
 "Custom Paint" = "Eigene Bemalung";
-"Custom scaling" = "Eigene Skalierung";
 "Delete" = "Löschen";
 "Deliberately not a setting. This model doesn't let Prism change its polling rate, so it runs at its own rate." = "Absichtlich keine Einstellung. Dieses Modell lässt Prism die Abfragerate nicht ändern, daher läuft es mit seiner eigenen.";
 "Deliberately not a setting: Prism always runs the device at the highest polling rate it supports." = "Absichtlich keine Einstellung: Prism nutzt immer die höchste Abfragerate, die das Gerät unterstützt.";
@@ -153,7 +156,9 @@
 "Logo light" = "Logo-Licht";
 "Looks like" = "Sieht aus wie";
 "Low-Lag Wi-Fi" = "WLAN ohne Aussetzer";
+"macOS kept the colour signal as it was." = "macOS hat das Farbsignal so gelassen, wie es war.";
 "macOS scrolls further the faster you turn the wheel." = "macOS scrollt weiter, je schneller du das Rad drehst.";
+"macOS then has every size in HiDPI itself. That takes less graphics memory and also works without Prism." = "macOS hat dann selbst jede Größe in HiDPI. Das braucht weniger Grafikspeicher und klappt auch ohne Prism.";
 "Make Main Display" = "Zum Hauptdisplay machen";
 "Mouse" = "Maus";
 "Mouse dock" = "Maus-Dock";
@@ -181,6 +186,7 @@
 "Off" = "Aus";
 "On" = "Ein";
 "On a Mac, holding Shift turns the mouse wheel sideways. In a game where you sprint with Shift, the wheel then doesn't switch weapons. With this on, the wheel keeps going up and down in your browser, on web pages too." = "Auf dem Mac scrollt das Mausrad seitwärts, solange du die Umschalttaste hältst. In einem Spiel, in dem du mit der Umschalttaste sprintest, wechselt das Rad dann die Waffe nicht. Ist diese Option an, scrollt das Rad im Browser weiter nach oben und unten, auch auf Webseiten.";
+"On most monitors, RGB with full range gives the truest colours." = "Auf den meisten Monitoren zeigt RGB mit vollem Bereich die treuesten Farben.";
 "On-device effect" = "Effekt auf dem Gerät";
 "One" = "Eine";
 "Only my devices" = "Nur meine Geräte";
@@ -289,13 +295,16 @@
 "The mouse didn't accept the change. Prism corrects it in software meanwhile." = "Die Maus hat die Änderung nicht übernommen. Bis dahin korrigiert Prism sie per Software.";
 "The mouse has a custom wheel mapping. Choosing \"firmware\" replaces it." = "Die Maus hat eine eigene Radbelegung. „Firmware“ ersetzt sie.";
 "The mouse isn't answering. Move it to wake it; Prism checks again shortly." = "Die Maus antwortet nicht. Bewege sie, um sie aufzuwecken; Prism prüft gleich noch einmal.";
+"The sizes couldn't be changed. This screen stays as it was." = "Die Größen konnten nicht geändert werden. Dieses Display bleibt, wie es war.";
 "The system service didn't answer, so Wi-Fi still leaves your network." = "Der Systemdienst hat nicht geantwortet, das WLAN verlässt dein Netzwerk also weiterhin.";
 "This Mac" = "Dieser Mac";
 "This monitor doesn't let the Mac change its settings." = "Dieser Monitor lässt seine Einstellungen nicht vom Mac ändern.";
 "This mouse has no lighting." = "Diese Maus hat keine Beleuchtung.";
 "This mouse has no onboard memory, so only Prism can correct it." = "Diese Maus hat keinen internen Speicher, daher kann nur Prism sie korrigieren.";
 "This needs a small system service. macOS asks you to allow it once in System Settings, under Login Items & Extensions." = "Dafür ist ein kleiner Systemdienst nötig. macOS bittet dich einmal, ihn in den Systemeinstellungen unter Anmeldeobjekte & Erweiterungen zu erlauben.";
+"This screen didn't take that size." = "Dieses Display hat die Größe nicht angenommen.";
 "This works while Prism runs and needs Accessibility access." = "Das funktioniert, solange Prism läuft, und braucht Zugriff auf die Bedienungshilfen.";
+"To finish, unplug this screen and plug it in again, or restart the Mac." = "Zieh zum Abschluss das Kabel dieses Displays ab und steck es wieder ein, oder starte den Mac neu.";
 "To look for nearby devices, a Mac's Wi-Fi leaves your network almost four times a second, for about a tenth of a second each time. In a streamed game you feel that as lag." = "Um nach Geräten in der Nähe zu suchen, verlässt das WLAN des Mac fast viermal pro Sekunde dein Netzwerk, jeweils für etwa eine Zehntelsekunde. In einem gestreamten Spiel spürst du das als Verzögerung.";
 "Tool" = "Werkzeug";
 "True Tone" = "True Tone";

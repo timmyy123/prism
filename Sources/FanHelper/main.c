@@ -1,16 +1,19 @@
-// Prism's root helper. Only root can change fan speeds or switch a network interface, so launchd starts this
-// small service when Prism needs one of the two, and it exits as soon as Prism lets go of both:
+// Prism's root helper. Only root can change fan speeds, switch a network interface or add screen sizes, so launchd starts this
+// small service when Prism needs one of these, and it exits as soon as Prism lets go of them:
 //
 // - Fans: hold a fan at a speed inside the fan's own range, or give it back to macOS. Every fan goes back to
 //   automatic when Prism quits or crashes (its connection closes), when this service is stopped, when the Mac
 //   goes to sleep, and when macOS reports heavy heat.
 // - Steady Wi-Fi: keep AWDL (the device-to-device link of AirDrop, AirPlay and Sidecar) off. While it is on, the
 //   radio leaves the network for about 95 ms, almost four times a second. It comes back when Prism lets go.
+// - Screen sizes: write, or take away, the file that gives one model of screen more HiDPI sizes. It stays until taken away.
 #include "prism_smc.h"
 #include <IOKit/IOMessage.h>
 #include <IOKit/pwr_mgt/IOPMLib.h>
 #include <Security/Security.h>
+#include <arpa/inet.h>
 #include <dispatch/dispatch.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <net/if.h>
 #include <net/route.h>
@@ -21,6 +24,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <xpc/xpc.h>
 
@@ -113,7 +117,94 @@ static bool hold_awdl(void) {
     return false;
 }
 
+#define OVERRIDES "/Library/Displays/Contents/Resources/Overrides"
+#define OURS CFSTR("PrismSizes") // only a file with this key is ever replaced or removed
+
+/// A folder that is there, or made now, and that only root can change.
+static bool root_dir(const char *path) {
+    struct stat s;
+    if (mkdir(path, 0755) != 0 && errno != EEXIST) return false;
+    return lstat(path, &s) == 0 && S_ISDIR(s.st_mode) && s.st_uid == 0 && !(s.st_mode & (S_IWGRP | S_IWOTH));
+}
+
+static bool is_ours(const char *file) {
+    bool yes = false;
+    CFURLRef url = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8 *)file, (CFIndex)strlen(file), false);
+    CFReadStreamRef in = url ? CFReadStreamCreateWithFile(NULL, url) : NULL;
+    if (in && CFReadStreamOpen(in)) {
+        CFPropertyListRef p = CFPropertyListCreateWithStream(NULL, in, 0, kCFPropertyListImmutable, NULL, NULL);
+        yes = p && CFGetTypeID(p) == CFDictionaryGetTypeID() && CFDictionaryGetValue(p, OURS) == kCFBooleanTrue;
+        if (p) CFRelease(p);
+        CFReadStreamClose(in);
+    }
+    if (in) CFRelease(in);
+    if (url) CFRelease(url);
+    return yes;
+}
+
+static CFDataRef sizes_file(uint32_t vendor, uint32_t product, const uint32_t *wh, size_t count) {
+    CFMutableArrayRef list = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    for (size_t i = 0; i < count; i++) {
+        // Pixels across and down (two per point), and the mark of a HiDPI size. Big-endian.
+        uint32_t e[4] = { htonl(wh[i * 2] * 2), htonl(wh[i * 2 + 1] * 2), htonl(1), htonl(0x00200000) };
+        CFDataRef d = CFDataCreate(NULL, (const UInt8 *)e, sizeof e);
+        CFArrayAppendValue(list, d);
+        CFRelease(d);
+    }
+    CFNumberRef v = CFNumberCreate(NULL, kCFNumberSInt32Type, &vendor), m = CFNumberCreate(NULL, kCFNumberSInt32Type, &product);
+    const void *keys[] = { CFSTR("DisplayVendorID"), CFSTR("DisplayProductID"), CFSTR("scale-resolutions"), OURS };
+    const void *values[] = { v, m, list, kCFBooleanTrue };
+    CFDictionaryRef all = CFDictionaryCreate(NULL, keys, values, 4, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFDataRef out = CFPropertyListCreateData(NULL, all, kCFPropertyListXMLFormat_v1_0, 0, NULL);
+    CFRelease(all); CFRelease(v); CFRelease(m); CFRelease(list);
+    return out;
+}
+
+/// The sizes of one model of screen. None = take the file away. The caller names the screen, never a path.
+static bool set_sizes(uint64_t vendor, uint64_t product, const uint32_t *wh, size_t count) {
+    if (vendor == 0 || vendor > 0xffffffff || product > 0xffffffff || count > 256) return false;
+    for (size_t i = 0; i < count * 2; i++) if (wh[i] < 200 || wh[i] > 4096 || wh[i] % 2) return false;
+    char dir[256], file[320], fresh[328];
+    snprintf(dir, sizeof dir, OVERRIDES "/DisplayVendorID-%x", (unsigned)vendor);
+    snprintf(file, sizeof file, "%s/DisplayProductID-%x", dir, (unsigned)product);
+    snprintf(fresh, sizeof fresh, "%s.new", file);
+    struct stat s;
+    bool there = lstat(file, &s) == 0;
+    if (there && (!S_ISREG(s.st_mode) || !is_ours(file))) return false;
+    if (count == 0) {
+        bool gone = !there || unlink(file) == 0;
+        rmdir(dir); // stays when something else is in it
+        return gone;
+    }
+    const char *parts[] = { "/Library/Displays", "/Library/Displays/Contents", "/Library/Displays/Contents/Resources", OVERRIDES, dir };
+    for (int i = 0; i < 5; i++) if (!root_dir(parts[i])) return false;
+    CFDataRef data = sizes_file((uint32_t)vendor, (uint32_t)product, wh, count);
+    if (!data) return false;
+    unlink(fresh);
+    int f = open(fresh, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0644);
+    bool ok = f >= 0 && write(f, CFDataGetBytePtr(data), (size_t)CFDataGetLength(data)) == CFDataGetLength(data) && fchmod(f, 0644) == 0;
+    if (f >= 0) close(f);
+    CFRelease(data);
+    ok = ok && rename(fresh, file) == 0;
+    if (!ok) unlink(fresh);
+    return ok;
+}
+
 static void handle(xpc_connection_t from, xpc_object_t msg) {
+    size_t bytes = 0;
+    const void *wh = xpc_dictionary_get_data(msg, "sizes", &bytes);
+    if (xpc_dictionary_get_value(msg, "sizes")) {
+        uint32_t list[512];
+        bool fits = bytes % 8 == 0 && bytes <= sizeof list;
+        if (fits && bytes) memcpy(list, wh, bytes);
+        bool done = fits && set_sizes(xpc_dictionary_get_uint64(msg, "vendor"), xpc_dictionary_get_uint64(msg, "product"), list, bytes / 8);
+        xpc_object_t answer = xpc_dictionary_create_reply(msg);
+        if (!answer) return;
+        xpc_dictionary_set_bool(answer, "ok", done);
+        xpc_connection_send_message(from, answer);
+        xpc_release(answer);
+        return;
+    }
     if (xpc_dictionary_get_value(msg, "steadyWiFi")) {
         wifi_client = from;
         bool done = true;

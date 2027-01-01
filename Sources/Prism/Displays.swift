@@ -45,6 +45,9 @@ final class DisplayInfo: Identifiable {
     var brightness: Double?
     var autoBrightness: Bool?
     var hdr: Bool?
+    /// The ways to send colour that fit the HDR switch as it is now.
+    var signals: [ColourSignal] = []
+    var signal: ColourSignal?
     var presets: [(slot: Int, name: String)] = []
     var preset = 0
     /// The monitor's own settings, by DDC code. Empty until it has answered.
@@ -52,6 +55,8 @@ final class DisplayInfo: Identifiable {
     var asking = false
     var modes: [DisplayMode] = []
     var mode: DisplayMode?
+    /// The panel's own pixels, one to one.
+    var native: DisplayMode?
     var rates: [Double] = []
     var rate = 0.0
     var rotation = 0
@@ -62,7 +67,7 @@ final class DisplayInfo: Identifiable {
     var isVirtual = false
     /// How far past normal white this screen can go. 1 = it can't.
     var potentialEDR = 1.0
-    /// Height ÷ width, and the widest custom scaling that makes sense.
+    /// The panel's height ÷ width, and the widest size that makes sense.
     var aspect = 0.625
     var widest = 0
 
@@ -71,6 +76,36 @@ final class DisplayInfo: Identifiable {
         self.name = name
         builtIn = CGDisplayIsBuiltin(id) != 0
         key = Self.key(id)
+    }
+
+    /// The user gave macOS every size for this screen, and macOS has them by now.
+    var addsSizes = false
+    var hasSizes: Bool { modes.count { $0.hiDPI && [1056, 1184, 1312, 1568, 1888].contains($0.width) } > 2 }
+
+    /// The HiDPI size at a place on the size slider: one of the screen's own where it has one, else any width in steps of 16.
+    func size(at width: Double) -> DisplayMode {
+        let near = hasSizes ? Double(ScreenSizes.step) : 8
+        let own = modes.filter { $0.hiDPI && abs(Double($0.width) - width) <= near && abs(Double($0.height) / Double($0.width) - aspect) < 0.01 }
+        return own.min { abs(Double($0.width) - width) < abs(Double($1.width) - width) } ?? size(scaledTo: Int((width / 16).rounded()) * 16)
+    }
+    func size(scaledTo width: Int) -> DisplayMode {
+        DisplayMode(width: width, height: Int((Double(width) * aspect / 2).rounded()) * 2, hiDPI: true)
+    }
+
+    /// What the list shows: every size in HiDPI, and with `flat` also the ones without it.
+    func sizes(flat: Bool) -> [DisplayMode] {
+        // A built-in screen has enough HiDPI sizes of its own.
+        guard !builtIn, !isVirtual, widest > 1000 else { return flat || !modes.contains(where: \.hiDPI) ? modes : modes.filter(\.hiDPI) }
+        var sharp = Set(ScreenSizes.common.filter { $0 <= widest }.map(size(scaledTo:)))
+        for m in modes where m.width <= widest && !(hasSizes && isStep(m)) { sharp.insert(DisplayMode(width: m.width, height: m.height, hiDPI: true)) }
+        return Array(sharp) + (flat ? modes.filter { !$0.hiDPI && !(hasSizes && isStep($0)) } : [])
+    }
+    private func isStep(_ m: DisplayMode) -> Bool { m.width % ScreenSizes.step == 0 && m.height == size(scaledTo: m.width).height && m != native && !ScreenSizes.common.contains(m.width) }
+
+    /// What macOS is asked to add: the slider's steps and everything in the list.
+    var sizesToAdd: [DisplayMode] {
+        let steps = stride(from: 960, through: widest, by: ScreenSizes.step).map(size(scaledTo:))
+        return Set(steps + sizes(flat: false)).filter { $0.width >= 640 && $0.height >= 400 && $0.width % 2 == 0 && $0.height % 2 == 0 }.sorted { ($0.width, $0.height) > ($1.width, $1.height) }
     }
 
     static func key(_ id: CGDirectDisplayID) -> String {
@@ -107,9 +142,23 @@ final class DisplayControl {
     @ObservationIgnored private var layout: Set<CGDirectDisplayID> = []
     /// Virtual screens that exist now, by VirtualScreen id.
     @ObservationIgnored private var virtuals: [UUID: (object: NSObject, id: CGDirectDisplayID, spec: VirtualScreen)] = [:]
-    /// Custom scaling: the hidden virtual screen a display shows, by the display's key.
-    private(set) var scalers: [String: (object: NSObject, id: CGDirectDisplayID, target: CGDirectDisplayID, width: Int)] = [:]
-    @ObservationIgnored private var scaling: Set<String> = []
+    /// Sizes the screen doesn't have itself: the hidden virtual screen a display shows, by the display's key.
+    private(set) var scalers: [String: (object: NSObject, id: CGDirectDisplayID, target: CGDirectDisplayID, size: DisplayMode)] = [:]
+    /// Displays whose size is changing right now. One change at a time, in order.
+    @ObservationIgnored private var resizing: Set<String> = []
+    @ObservationIgnored private var sizeWork: Task<Void, Never>?
+    /// Asked to read the screens again while one was changing.
+    @ObservationIgnored private var reloadWaiting = false
+    private typealias Size = (own: (size: DisplayMode, rate: Double)?, hidden: DisplayMode?)
+    /// The screen that didn't take the last size.
+    private(set) var sizeRefused: String?
+    @ObservationIgnored private var evenScaler = false
+    /// The system service couldn't write the sizes.
+    private(set) var sizesRefused = false
+    /// macOS didn't take the last colour signal.
+    private(set) var signalRefused: String?
+    /// The size at which a saved colour signal was last put back, so that it's asked for once and never in a tug of war.
+    @ObservationIgnored private var signalTried: [String: Int32] = [:]
     @ObservationIgnored private let keys = BrightnessKeys()
 
     static let dimmest = 0.2, brightest = 1.6
@@ -126,6 +175,7 @@ final class DisplayControl {
         syncVirtuals()
         applyPictures()
         applyScaling()
+        applySignals()
         updateKeys()
     }
 
@@ -145,7 +195,7 @@ final class DisplayControl {
 
     /// macOS announces screen changes; listen only while something saved depends on them.
     private func watchScreens() {
-        let want = !config.pictures.isEmpty || !config.scaling.isEmpty || config.brightnessKeys
+        let want = !config.pictures.isEmpty || !config.scaling.isEmpty || !config.colourSignals.isEmpty || config.brightnessKeys
         if want, screenObserver == nil {
             layout = Set(DisplaySystem.online)
             screenObserver = NotificationCenter.default.addObserver(
@@ -166,9 +216,15 @@ final class DisplayControl {
             // macOS set the colour tables again: start from its own.
             if !tables.isEmpty { CGDisplayRestoreColorSyncSettings(); tables = [:] }
             for (k, s) in scalers where !now.contains(s.target) { scalers[k] = nil }
+            // With another screen plugged in or out, macOS starts a new arrangement and lets go of the hidden ones.
+            for (k, s) in scalers where CGDisplayMirrorsDisplay(s.target) != s.id {
+                Task { await inOrder { await self.showAgain(k, s.id, on: s.target) } }
+            }
             applyScaling()
+            signalTried = [:]
             if config.brightnessKeys { reload() }
         }
+        applySignals()
         applyPictures()
     }
 
@@ -180,10 +236,13 @@ final class DisplayControl {
         }, uniquingKeysWith: { a, _ in a })
     }
 
-    /// Called when the page opens and when screens come and go.
-    func reload() {
+    /// Called when the page or the menu opens and when screens come and go.
+    func reload(askingMonitors: Bool = true) {
+        // Halfway through a change the hidden screen looks like one more screen, and the display has the wrong size.
+        reloadWaiting = !resizing.isEmpty
+        guard !reloadWaiting else { return }
         let screens = Self.screens(), hidden = Set(scalers.values.map(\.id)), mine = Set(virtuals.values.map(\.id))
-        displays = DisplaySystem.online.filter { !hidden.contains($0) }.map { id in
+        let all = DisplaySystem.online.filter { !hidden.contains($0) }.map { id in
             let d = displays.first { $0.id == id } ?? DisplayInfo(id, name: "")
             // A screen that repeats another one has no NSScreen, and so no friendly name.
             if let n = screens[id]?.localizedName { d.name = n }
@@ -198,11 +257,15 @@ final class DisplayControl {
             d.presets = DisplaySystem.presets(id)
             d.preset = DisplaySystem.preset(id)
             readModes(d)
+            readSignals(d)
+            d.addsSizes = !d.builtIn && !d.isVirtual && ScreenSizes.isOn(id)
             return d
         }
+        // macOS lists the main screen first, which changes with every hidden screen. Each card stays where it is.
+        displays = all.sorted { ($0.builtIn ? 0 : $0.isVirtual ? 2 : 1, $0.key) < ($1.builtIn ? 0 : $1.isVirtual ? 2 : 1, $1.key) }
         readBrightness()
         readColour()
-        for d in displays where d.brightness == nil && !d.isVirtual && d.monitor.isEmpty && !d.asking { askMonitor(d) }
+        if askingMonitors { for d in displays where d.brightness == nil && !d.isVirtual && d.monitor.isEmpty && !d.asking { askMonitor(d) } }
         if config.brightnessKeys { keys.start() }
     }
 
@@ -230,7 +293,7 @@ final class DisplayControl {
     func setHDR(_ d: DisplayInfo, _ on: Bool) { DisplaySystem.setHDR(d.id, on); d.hdr = DisplaySystem.hdr(d.id) }
     func setPreset(_ d: DisplayInfo, _ slot: Int) { DisplaySystem.setPreset(d.id, slot); d.preset = DisplaySystem.preset(d.id) }
 
-    // MARK: Changes the user has to keep
+    // MARK: Changes that can leave the user without a picture, and so go back unless kept
 
     private func ask(undo: @escaping @MainActor () -> Void, keep: @escaping @MainActor () -> Void = {}) {
         // Not decided about the last one yet: one answer covers both.
@@ -250,6 +313,7 @@ final class DisplayControl {
         timeout?.cancel()
         pending = nil
         p.keep()
+        applySignals()
     }
 
     func putBack() {
@@ -278,18 +342,143 @@ final class DisplayControl {
         d.rate = now?.refreshRate ?? 0
         d.modes = Set(all.map(Self.size)).sorted { ($0.width, $0.height, $0.hiDPI ? 1 : 0) > ($1.width, $1.height, $1.hiDPI ? 1 : 0) }
         d.rates = Set(all.filter { Self.size($0) == d.mode && $0.refreshRate > 0 }.map(\.refreshRate)).sorted(by: >)
+        d.native = all.filter { $0.ioFlags & 0x0200_0000 != 0 && $0.pixelWidth == $0.width }.max { $0.width < $1.width }.map(Self.size)
         if scalers[d.key] == nil, let now, now.width > 0 {
-            d.aspect = Double(now.height) / Double(now.width)
-            d.widest = min(all.map(\.pixelWidth).max() ?? 0, 3008)
+            d.aspect = Self.aspect(all, now)
+            // Half as wide again as the panel, if the Mac can draw that in HiDPI.
+            let panel = Double(d.native?.width ?? all.map(\.pixelWidth).max() ?? 0), most = ScreenSizes.widestPicture / 2
+            // A hidden screen of 3520 points works, one of 3840 doesn't come up.
+            d.widest = min(Int(panel * 1.5 / 32) * 32, most > 0 ? most : 3008, 3520)
         }
     }
 
-    func choose(_ d: DisplayInfo, mode: DisplayMode? = nil, rate: Double? = nil) {
-        guard let want = mode ?? d.mode, let old = CGDisplayCopyDisplayMode(d.id) else { return }
-        let hz = rate ?? d.rate, id = d.id
-        guard let m = Self.allModes(id).filter({ Self.size($0) == want }).min(by: { abs($0.refreshRate - hz) < abs($1.refreshRate - hz) }),
-              DisplaySystem.setMode(m, id) else { return }
-        ask(undo: { _ = DisplaySystem.setMode(old, id) })
+    /// The panel's shape. The size in use can have another one (4:3 on a wide screen), and only tells which way the screen is turned.
+    private static func aspect(_ all: [CGDisplayMode], _ now: CGDisplayMode) -> Double {
+        let most = all.max { $0.pixelWidth * $0.pixelHeight < $1.pixelWidth * $1.pixelHeight } ?? now
+        let m = (most.height > most.width) == (now.height > now.width) ? most : now
+        return Double(m.height) / Double(m.width)
+    }
+
+    /// One of the screen's own sizes, or any other in HiDPI. A screen that doesn't take it gets its last size back.
+    func choose(_ d: DisplayInfo, mode: DisplayMode? = nil, rate: Double? = nil) async {
+        guard let want = mode ?? d.mode else { return }
+        let id = d.id, key = d.key, hz = rate ?? d.rate
+        sizeRefused = nil
+        await inOrder { [self] in
+            let was = sizeNow(id, key)
+            // While a hidden screen is shown, macOS also lists that one's size.
+            guard want != was.hidden else { return }
+            let isOwn = Self.own(id, want, hz) != nil
+            guard isOwn || want.hiDPI else { return }
+            guard await setSize(id, key, own: isOwn ? (want, hz) : nil, hidden: isOwn ? nil : want) else {
+                _ = await setSize(id, key, own: was.own, hidden: was.hidden)
+                sizeRefused = key
+                reload()
+                return
+            }
+            let s = scalers[key]?.size
+            AppState.shared.config.scaling[key] = s?.width
+            AppState.shared.config.scalingHeight[key] = s.flatMap { $0 == d.size(scaledTo: $0.width) ? nil : $0.height }
+            reload()
+        }
+    }
+
+    private func sizeNow(_ id: CGDirectDisplayID, _ key: String) -> Size {
+        if let h = scalers[key]?.size { return (nil, h) }
+        return (CGDisplayCopyDisplayMode(id).map { (Self.size($0), $0.refreshRate) }, nil)
+    }
+
+    private static func own(_ id: CGDirectDisplayID, _ size: DisplayMode, _ hz: Double) -> CGDisplayMode? {
+        allModes(id).filter { Self.size($0) == size }.min { abs($0.refreshRate - hz) < abs($1.refreshRate - hz) }
+    }
+
+    private func inOrder(_ work: @escaping @MainActor () async -> Void) async {
+        let last = sizeWork
+        let t = Task {
+            await last?.value
+            await work()
+            if reloadWaiting { reload() }
+        }
+        sizeWork = t
+        await t.value
+    }
+
+    /// `own` nil leaves the screen's own size alone; `hidden` is the size of the hidden screen to show, if any.
+    private func setSize(_ id: CGDirectDisplayID, _ key: String, own: (size: DisplayMode, rate: Double)?, hidden: DisplayMode?) async -> Bool {
+        resizing.insert(key)
+        defer { resizing.remove(key) }
+        let signal = DisplaySystem.signals(id)?.now
+        await unscale(id, key)
+        if let own {
+            guard await setOwn(id, own.size, own.rate) else {
+                // The same size and sharpness through a hidden screen.
+                return own.size.hiDPI ? await makeScaler(id, key, own.size) : false
+            }
+        }
+        if let hidden, !(await makeScaler(id, key, hidden)) { return false }
+        // macOS goes to its own colour signal at every new size.
+        if let signal, let s = DisplaySystem.signals(id), s.now != signal, s.now.hdr == signal.hdr, s.list.contains(signal) { _ = DisplaySystem.setSignal(id, signal) }
+        return true
+    }
+
+    /// Right after a hidden screen is gone macOS is still busy with that, and refuses the next change for a moment.
+    private func setOwn(_ id: CGDirectDisplayID, _ size: DisplayMode, _ hz: Double) async -> Bool {
+        for _ in 0..<20 {
+            if let m = Self.own(id, size, hz), CGDisplayCopyDisplayMode(id)?.ioDisplayModeID == m.ioDisplayModeID || DisplaySystem.setMode(m, id) { return true }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return false
+    }
+
+    /// Gives macOS every size of this screen in HiDPI, or takes them away again.
+    func addSizes(_ d: DisplayInfo, _ on: Bool) {
+        sizesRefused = false
+        ScreenSizes.set(d.id, on ? d.sizesToAdd : []) { [weak self] ok in
+            self?.sizesRefused = !ok
+            self?.reload()
+        }
+    }
+
+    // MARK: Colour signal
+
+    private func readSignals(_ d: DisplayInfo) {
+        let s = d.isVirtual ? nil : DisplaySystem.signals(d.id)
+        d.signal = s?.now
+        d.signals = s.map { s in s.list.filter { $0.isKnown && ($0.hdr == s.now.hdr) } } ?? []
+    }
+
+    /// Goes back by itself unless the user keeps it: a monitor can stay black on a signal it says it takes.
+    func choose(_ d: DisplayInfo, signal want: ColourSignal) async {
+        let id = d.id, key = d.key
+        signalRefused = nil
+        await inOrder { [self] in
+            guard let old = DisplaySystem.signals(id)?.now, old != want else { return }
+            _ = DisplaySystem.setSignal(id, want)
+            for _ in 0..<20 where DisplaySystem.signals(id)?.now != want { try? await Task.sleep(for: .milliseconds(100)) }
+            guard DisplaySystem.signals(id)?.now == want else {
+                signalRefused = key
+                reload()
+                return
+            }
+            ask(undo: { _ = DisplaySystem.setSignal(id, old) },
+                keep: { [self] in
+                    AppState.shared.config.colourSignals[key] = want
+                    watchScreens()
+                })
+        }
+    }
+
+    /// Puts the chosen signals back after macOS went to its own.
+    private func applySignals() {
+        guard !config.colourSignals.isEmpty, pending == nil else { return }
+        for id in DisplaySystem.online {
+            let key = DisplayInfo.key(id)
+            guard let want = config.colourSignals[key], let s = DisplaySystem.signals(id) else { continue }
+            if s.now.hdr != want.hdr { signalTried[key] = nil; continue }
+            guard s.now != want, s.list.contains(want), signalTried[key] != s.mode else { continue }
+            signalTried[key] = s.mode
+            _ = DisplaySystem.setSignal(id, want)
+        }
     }
 
     // MARK: Arrangement
@@ -297,19 +486,18 @@ final class DisplayControl {
     func rotate(_ d: DisplayInfo, to degrees: Int) {
         let id = d.id, old = d.rotation
         guard degrees != old, DisplaySystem.rotate(id, to: degrees) else { return }
-        ask(undo: { _ = DisplaySystem.rotate(id, to: old) })
+        reload()
     }
 
     func mirror(_ d: DisplayInfo, of source: CGDirectDisplayID?) {
         let id = d.id, old = d.mirrors
         guard source != old, DisplaySystem.mirror(id, of: source) else { return }
-        ask(undo: { _ = DisplaySystem.mirror(id, of: old) })
+        reload()
     }
 
     func makeMain(_ d: DisplayInfo) {
-        let old = CGMainDisplayID()
         guard DisplaySystem.makeMain(d.id) else { return }
-        ask(undo: { _ = DisplaySystem.makeMain(old) })
+        reload()
     }
 
     /// Never the last real screen.
@@ -359,54 +547,50 @@ final class DisplayControl {
     }
     private static func virtualName(_ n: Int) -> String { String(format: String(localized: "Virtual Screen %d"), n) }
 
-    // MARK: Custom scaling: the display shows a hidden virtual screen of any size, which macOS scales to fit
+    // MARK: Any size: the display shows a hidden virtual screen, which macOS scales to fit
 
-    func scaledWidth(_ d: DisplayInfo) -> Int? { scalers[d.key]?.width }
+    func hiddenSize(_ d: DisplayInfo) -> DisplayMode? { scalers[d.key]?.size }
+    func currentSize(_ d: DisplayInfo) -> DisplayMode? { hiddenSize(d) ?? d.mode }
+    func hasSizeSlider(_ d: DisplayInfo) -> Bool { !d.isVirtual && d.widest > 1000 && d.mirrors == nil && currentSize(d) != nil }
 
-    /// nil turns it off.
-    func scale(_ d: DisplayInfo, to width: Int?) {
-        let old = scalers[d.key]?.width, key = d.key
-        guard width != old else { return }
-        guard let width else {
-            unscale(d.id, key)
-            AppState.shared.config.scaling[key] = nil
-            reload()
-            return
-        }
-        let id = d.id, aspect = d.aspect
-        Task {
-            guard await makeScaler(id, key, width, aspect) else { reload(); return }
-            ask(undo: { [self] in
-                unscale(id, key)
-                if let old { Task { _ = await makeScaler(id, key, old, aspect); reload() } }
-            }, keep: { AppState.shared.config.scaling[key] = width })
-        }
-    }
 
-    private func unscale(_ id: CGDirectDisplayID, _ key: String) {
-        guard scalers[key] != nil else { return }
+    private func unscale(_ id: CGDirectDisplayID, _ key: String) async {
+        guard let old = scalers[key]?.id else { return }
         _ = DisplaySystem.mirror(id, of: nil, lasting: false)
         scalers[key] = nil
+        // The display only gets its own place back once the hidden screen is gone.
+        for _ in 0..<15 where DisplaySystem.online.contains(old) { try? await Task.sleep(for: .milliseconds(100)) }
     }
 
-    private func makeScaler(_ id: CGDirectDisplayID, _ key: String, _ width: Int, _ aspect: Double) async -> Bool {
-        guard !scaling.contains(key) else { return false }
-        scaling.insert(key)
-        defer { scaling.remove(key) }
-        let before = CGDisplayBounds(id).origin, wasMain = CGDisplayIsMain(id) != 0
+    private func makeScaler(_ id: CGDirectDisplayID, _ key: String, _ size: DisplayMode) async -> Bool {
         let rate = CGDisplayCopyDisplayMode(id)?.refreshRate ?? 60
-        let height = Int((Double(width) * aspect / 2).rounded()) * 2
-        guard let v = DisplaySystem.virtualScreen(name: DisplaySystem.name(id) ?? "Prism", width: width, height: height, rate: rate > 0 ? rate : 60, serial: 0x5000_0000 | id) else { return false }
-        for _ in 0..<20 where !DisplaySystem.online.contains(v.id) { try? await Task.sleep(for: .milliseconds(100)) }
-        try? await Task.sleep(for: .milliseconds(300))
-        // Same place as the display it stands in for, so the other screens stay where they are.
-        _ = DisplaySystem.configure(lasting: false) { c in
-            CGConfigureDisplayMirrorOfDisplay(c, id, v.id) == .success
-                && CGConfigureDisplayOrigin(c, v.id, Int32(before.x), Int32(before.y)) == .success
+        guard let v = DisplaySystem.virtualScreen(name: DisplaySystem.name(id) ?? "Prism", width: size.width, height: size.height, rate: rate > 0 ? rate : 60, serial: (evenScaler ? 0x5000_0000 : 0x5800_0000) | id) else { return false }
+        // macOS refuses a screen with the serial of one that is still going away, so two take turns.
+        evenScaler.toggle()
+        // It is listed before it has its size, and the largest take a second or more. macOS only mirrors it once it has.
+        for _ in 0..<40 where Int(CGDisplayBounds(v.id).width) != size.width { try? await Task.sleep(for: .milliseconds(100)) }
+        try? await Task.sleep(for: .milliseconds(200))
+        guard show(v.id, on: id) else { _ = DisplaySystem.mirror(id, of: nil, lasting: false); return false }
+        scalers[key] = (v.object, v.id, id, size)
+        return true
+    }
+
+    /// macOS can still be busy with the new arrangement and refuse this for a moment.
+    private func showAgain(_ key: String, _ hidden: CGDirectDisplayID, on id: CGDirectDisplayID) async {
+        for _ in 0..<20 where scalers[key]?.id == hidden && CGDisplayMirrorsDisplay(id) != hidden && !show(hidden, on: id) {
+            try? await Task.sleep(for: .milliseconds(100))
         }
-        guard CGDisplayMirrorsDisplay(id) == v.id else { _ = DisplaySystem.mirror(id, of: nil, lasting: false); return false }
-        if wasMain, CGDisplayIsMain(v.id) == 0 { _ = DisplaySystem.makeMain(v.id) }
-        scalers[key] = (v.object, v.id, id, width) // lets go of the one before it, if any
+    }
+
+    /// The hidden screen takes the place of the display it stands in for, so the other screens stay where they are.
+    private func show(_ hidden: CGDirectDisplayID, on id: CGDirectDisplayID) -> Bool {
+        let place = CGDisplayBounds(id).origin, wasMain = CGDisplayIsMain(id) != 0
+        _ = DisplaySystem.configure(lasting: false) { c in
+            CGConfigureDisplayMirrorOfDisplay(c, id, hidden) == .success
+                && CGConfigureDisplayOrigin(c, hidden, Int32(place.x), Int32(place.y)) == .success
+        }
+        guard CGDisplayMirrorsDisplay(id) == hidden else { return false }
+        if wasMain, CGDisplayIsMain(hidden) == 0 { _ = DisplaySystem.makeMain(hidden) }
         return true
     }
 
@@ -414,8 +598,11 @@ final class DisplayControl {
         guard !config.scaling.isEmpty else { watchScreens(); return }
         for id in DisplaySystem.online {
             let key = DisplayInfo.key(id)
-            guard let w = config.scaling[key], scalers[key] == nil, !scaling.contains(key), let m = CGDisplayCopyDisplayMode(id), m.width > 0 else { continue }
-            Task { _ = await makeScaler(id, key, w, Double(m.height) / Double(m.width)) }
+            guard let w = config.scaling[key], scalers[key] == nil, !resizing.contains(key),
+                  let m = CGDisplayCopyDisplayMode(id), m.width > 0 else { continue }
+            let h = config.scalingHeight[key] ?? Int((Double(w) * Self.aspect(Self.allModes(id), m) / 2).rounded()) * 2
+            resizing.insert(key)
+            Task { await inOrder { _ = await self.setSize(id, key, own: nil, hidden: DisplayMode(width: w, height: h, hiDPI: true)) } }
         }
         watchScreens()
     }

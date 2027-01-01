@@ -3,6 +3,8 @@
 "%@ copy" = "%@ копия";
 "%@ is also controlling this Mac's fans. Quit it so the two don't fight." = "%@ тоже управляет вентиляторами этого Mac. Завершите его, чтобы они не мешали друг другу.";
 "%@ is controlling your Razer devices and overrides Prism's lighting." = "%@ управляет вашими устройствами Razer и перезаписывает подсветку Prism.";
+"%@, full range, %d-bit" = "%@, полный диапазон, %d бит";
+"%@, limited range, %d-bit" = "%@, ограниченный диапазон, %d бит";
 "%d profiles" = "Профилей: %d";
 "%d%% charging" = "%d%% заряжается";
 "0 overhead: stored in the mouse's firmware. Works without Prism and on any computer you plug it into. Pick another option to restore the factory setting." = "0 накладных расходов: сохранено в прошивке мыши. Работает без Prism и на любом компьютере, к которому её подключить. Выберите другой вариант, чтобы вернуть заводскую настройку.";
@@ -14,6 +16,7 @@
 "Accessory" = "Аксессуар";
 "Active" = "Активен";
 "Add" = "Сложение";
+"Add every size to macOS" = "Добавить все размеры в macOS";
 "Add Layer" = "Добавить слой";
 "Add the Extension to Chrome" = "Добавление расширения в Chrome";
 "Add Virtual Screen" = "Добавить виртуальный экран";
@@ -62,6 +65,7 @@
 "Colour 1" = "Цвет 1";
 "Colour 2" = "Цвет 2";
 "Colour on every screen" = "Цвет на всех экранах";
+"Colour signal" = "Цветовой сигнал";
 "Colours" = "Цвета";
 "Connect" = "Подключить";
 "Contrast" = "Контраст";
@@ -70,7 +74,6 @@
 "Current speed" = "Текущая скорость";
 "Custom" = "Свои";
 "Custom Paint" = "Своя раскраска";
-"Custom scaling" = "Свой масштаб";
 "Delete" = "Удалить";
 "Deliberately not a setting. This model doesn't let Prism change its polling rate, so it runs at its own rate." = "Намеренно не настраивается. Эта модель не позволяет Prism менять частоту опроса, поэтому работает на своей.";
 "Deliberately not a setting: Prism always runs the device at the highest polling rate it supports." = "Намеренно не настраивается: Prism всегда использует максимальную частоту опроса, которую поддерживает устройство.";
@@ -153,7 +156,9 @@
 "Logo light" = "Подсветка логотипа";
 "Looks like" = "Выглядит как";
 "Low-Lag Wi-Fi" = "Wi-Fi без задержек";
+"macOS kept the colour signal as it was." = "macOS оставила цветовой сигнал прежним.";
 "macOS scrolls further the faster you turn the wheel." = "macOS прокручивает дальше, чем быстрее крутится колёсико.";
+"macOS then has every size in HiDPI itself. That takes less graphics memory and also works without Prism." = "Тогда все размеры в HiDPI есть в самой macOS. Это занимает меньше видеопамяти и работает даже без Prism.";
 "Make Main Display" = "Сделать основным экраном";
 "Mouse" = "Мышь";
 "Mouse dock" = "Док-станция мыши";
@@ -181,6 +186,7 @@
 "Off" = "Выкл.";
 "On" = "Вкл.";
 "On a Mac, holding Shift turns the mouse wheel sideways. In a game where you sprint with Shift, the wheel then doesn't switch weapons. With this on, the wheel keeps going up and down in your browser, on web pages too." = "На Mac при удержании Shift колёсико мыши прокручивает вбок. Если в игре вы бегаете с зажатым Shift, колёсико перестаёт менять оружие. С этой настройкой колёсико в браузере продолжает прокручивать вверх и вниз, в том числе на веб-страницах.";
+"On most monitors, RGB with full range gives the truest colours." = "На большинстве мониторов самые точные цвета дает RGB с полным диапазоном.";
 "On-device effect" = "Эффект устройства";
 "One" = "Один";
 "Only my devices" = "Только мои устройства";
@@ -289,13 +295,16 @@
 "The mouse didn't accept the change. Prism corrects it in software meanwhile." = "Мышь не приняла изменение. Пока что Prism исправляет её программно.";
 "The mouse has a custom wheel mapping. Choosing \"firmware\" replaces it." = "У мыши своя раскладка колёсика. Вариант «прошивка» её заменит.";
 "The mouse isn't answering. Move it to wake it; Prism checks again shortly." = "Мышь не отвечает. Подвигайте её, чтобы разбудить; Prism скоро проверит снова.";
+"The sizes couldn't be changed. This screen stays as it was." = "Не удалось изменить размеры. Экран остаётся как был.";
 "The system service didn't answer, so Wi-Fi still leaves your network." = "Системная служба не ответила, поэтому Wi-Fi по-прежнему покидает вашу сеть.";
 "This Mac" = "Этот Mac";
 "This monitor doesn't let the Mac change its settings." = "Этот монитор не позволяет Mac менять его настройки.";
 "This mouse has no lighting." = "У этой мыши нет подсветки.";
 "This mouse has no onboard memory, so only Prism can correct it." = "У этой мыши нет встроенной памяти, поэтому исправить её может только Prism.";
 "This needs a small system service. macOS asks you to allow it once in System Settings, under Login Items & Extensions." = "Для этого нужна небольшая системная служба. macOS один раз попросит разрешить её в Системных настройках, в разделе «Объекты входа и расширения».";
+"This screen didn't take that size." = "Экран не принял этот размер.";
 "This works while Prism runs and needs Accessibility access." = "Работает, пока запущен Prism, и требует доступа к Универсальному доступу.";
+"To finish, unplug this screen and plug it in again, or restart the Mac." = "Чтобы закончить, отключите кабель этого экрана и подключите его снова или перезагрузите Mac.";
 "To look for nearby devices, a Mac's Wi-Fi leaves your network almost four times a second, for about a tenth of a second each time. In a streamed game you feel that as lag." = "Чтобы искать устройства поблизости, Wi-Fi на Mac почти четыре раза в секунду покидает вашу сеть, каждый раз примерно на десятую долю секунды. В потоковой игре это ощущается как задержка.";
 "Tool" = "Инструмент";
 "True Tone" = "True Tone";

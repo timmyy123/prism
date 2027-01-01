@@ -1,6 +1,24 @@
 import AppKit
 import ObjectiveC
 
+/// How colour travels to a screen, laid out the way macOS describes it.
+struct ColourSignal: Hashable, Codable {
+    var depth: Int32
+    /// 0 = limited range, 1 = full.
+    var full: Int32
+    /// 0 = standard, anything else is a kind of HDR.
+    var hdr: Int32
+    var encoding: Int32
+
+    private static let encodings = ["RGB", "YCbCr 4:4:4", "YCbCr 4:2:2", "YCbCr 4:2:0"]
+    var isKnown: Bool { Self.encodings.indices.contains(Int(encoding)) }
+    var isFullRGB: Bool { encoding == 0 && full == 1 }
+    var title: String {
+        let e = isKnown ? Self.encodings[Int(encoding)] : "\(encoding)"
+        return full == 1 ? String(format: String(localized: "%@, full range, %d-bit"), e, depth) : String(format: String(localized: "%@, limited range, %d-bit"), e, depth)
+    }
+}
+
 /// Display features macOS has no public API for, looked up when first used. If a macOS version drops one, the
 /// control for it disappears and nothing else changes.
 enum DisplaySystem {
@@ -70,6 +88,25 @@ enum DisplaySystem {
     }
     static func setHDR(_ id: CGDirectDisplayID, _ on: Bool) {
         _ = function("SkyLight", "SLSDisplaySetHDRModeEnabled", as: (@convention(c) (CGDirectDisplayID, Bool, Int32, Int32) -> Int32).self)?(id, on, 0, 0)
+    }
+
+    /// The ways macOS can send colour to this screen at the size it has now. nil = no choice here.
+    static func signals(_ id: CGDirectDisplayID) -> (list: [ColourSignal], now: ColourSignal, mode: Int32)? {
+        guard let current = function("SkyLight", "SLSGetCurrentDisplayMode", as: (@convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Int32>) -> Int32).self),
+              let count = function("SkyLight", "SLSGetDisplayOutputModeCount", as: (@convention(c) (CGDirectDisplayID, Int32, UnsafeMutablePointer<Int32>) -> Int32).self),
+              let read = function("SkyLight", "SLSGetDisplayOutputModeLinkDescriptions", as: (@convention(c) (CGDirectDisplayID, Int32, UnsafeMutableRawPointer, UnsafeMutablePointer<Int32>, UnsafeMutablePointer<Int32>) -> Int32).self) else { return nil }
+        var mode: Int32 = -1, n: Int32 = 0, now: Int32 = -1
+        guard current(id, &mode) == 0, count(id, mode, &n) == 0, n > 0, n <= 256 else { return nil }
+        var raw = [ColourSignal](repeating: ColourSignal(depth: 0, full: 0, hdr: 0, encoding: 0), count: Int(n))
+        guard raw.withUnsafeMutableBytes({ read(id, mode, $0.baseAddress!, &n, &now) }) == 0, raw.indices.contains(Int(now)), now < n else { return nil }
+        return (raw.prefix(Int(n)).filter { $0.depth > 0 }, raw[Int(now)], mode)
+    }
+    static func setSignal(_ id: CGDirectDisplayID, _ s: ColourSignal) -> Bool {
+        // The four numbers travel as one 16-byte value, which fills two registers.
+        typealias F = @convention(c) (CGDisplayConfigRef, CGDirectDisplayID, UInt64, UInt64) -> Int32
+        guard let set = function("SkyLight", "SLSConfigureDisplayOutputMode", as: F.self) else { return false }
+        func pair(_ a: Int32, _ b: Int32) -> UInt64 { UInt64(UInt32(bitPattern: a)) | UInt64(UInt32(bitPattern: b)) << 32 }
+        return configure { set($0, id, pair(s.depth, s.full), pair(s.hdr, s.encoding)) == 0 }
     }
 
     /// Reference modes of an XDR screen: name and slot. Empty for other screens.

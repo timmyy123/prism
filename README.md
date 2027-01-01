@@ -39,8 +39,8 @@ Requires macOS 26 or later.
 - **Mice**: DPI with saved stages, battery and charging state, polling rate shown (always the highest).
 - **Displays**, for every screen:
   - Brightness, plus a "Light level" that makes an XDR screen brighter than macOS allows, or any screen darker than its own minimum. Contrast, red, green and blue, and inverted colours.
-  - Resolution (HiDPI included), refresh rate, and custom scaling to any size in HiDPI.
-  - Mirroring, main display, rotation, and disconnecting a screen without unplugging it. Changes like these go back by themselves unless you keep them.
+  - Resolution: every size in HiDPI, from a list or with a slider, up to one and a half times the panel's width (3520 points at most). The menu bar menu has the size slider too. Sizes the screen doesn't have itself run through a hidden virtual screen while Prism runs. For an external monitor, "Add every size to macOS" makes them real sizes instead: the root service writes them to `/Library/Displays`, macOS reads them when the monitor is plugged in again, and the file stays until you turn the switch off. This switch is new and not yet confirmed on a real monitor. Colour signal: RGB or YCbCr, full or limited range, and bit depth, from what the monitor and the connection allow. Refresh rate.
+  - Mirroring, main display, rotation, and disconnecting a screen without unplugging it. Changing the colour signal or disconnecting a screen goes back by itself unless you keep it, in case you lose the picture.
   - True Tone, Night Shift, automatic brightness, HDR and the XDR presets, where the Mac or screen has them.
   - Virtual screens, and picture in picture of a screen or another app's window.
   - On Apple silicon, external monitors that support DDC also get their own brightness, contrast, volume and input, and the keyboard's brightness keys can control them.
@@ -161,7 +161,7 @@ Those apps open the devices exclusively and keep rewriting the lighting. Prism s
 | Devices and input | Swift | IOKit hot-plug notifications, CGEvent taps (scroll on a real-time thread) |
 | UI | SwiftUI + AppKit + Core Animation | Live preview is one tiny picture per frame, a few pixels per key; the GPU stretches it and cuts out the key shapes |
 
-About 7,300 lines of Swift plus the C driver. Settings live in one JSON file, `~/Library/Application Support/Prism/config.json`.
+About 7,600 lines of Swift plus the C driver. Settings live in one JSON file, `~/Library/Application Support/Prism/config.json`.
 
 When a device is unplugged its USB handle and work queue are released, the render timer stops if no device still needs it, and the key listener goes if nothing uses it. With nothing attached, Prism is the menu-bar item and nothing else. Plugging a device back in re-applies its saved settings and resumes the active effect.
 
@@ -170,7 +170,7 @@ When a device is unplugged its USB handle and work queue are released, the rende
 ```
 Sources/RazerC/        C driver (vendored) + prism_bridge.c / .h
 Sources/SMC/           fans and temperature sensors
-Sources/FanHelper/     root service that holds a fan speed and keeps Wi-Fi on its network
+Sources/FanHelper/     root service that holds a fan speed, keeps Wi-Fi on its network and adds screen sizes
 ChromeExtension/       upscaling and frame generation for Xbox Cloud Gaming, in WebGPU
 Sources/DDC/           display brightness and monitor settings (DDC)
 Sources/Prism/         Swift app

@@ -46,7 +46,7 @@ struct SwitchRow: View {
 
 /// Prism in the menu bar. A native menu, so that its rows can hold switches, which SwiftUI's own menu shows as checkmarks.
 @MainActor
-final class MenuBarItem: NSObject {
+final class MenuBarItem: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
     override init() {
@@ -63,14 +63,32 @@ final class MenuBarItem: NSObject {
         menu.addItem(row(MenuSwitch("Red Button Quits Apps", \.redButtonQuits) {
             if AppState.shared.needsRedButtonPermission { SettingsWindow.show() }
         }))
-        menu.addItem(.separator())
+        menu.addItem(sizesEnd)
         menu.addItem(action(String(localized: "Open Prism"), #selector(open)))
         menu.addItem(.separator())
         menu.addItem(action(String(localized: "Quit"), #selector(quit)))
+        menu.delegate = self
         item.menu = menu
     }
 
-    private func row(_ view: MenuSwitch) -> NSMenuItem {
+    /// The line below the size sliders, which are made when the menu opens.
+    private let sizesEnd = NSMenuItem.separator()
+    private var sizes: [NSMenuItem] = []
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let control = AppState.shared.displays
+        control.reload(askingMonitors: false)
+        sizes.forEach(menu.removeItem)
+        sizes = control.displays.filter(control.hasSizeSlider).map { d in row(MenuSize(display: d) { [weak menu] in menu?.cancelTracking() }) }
+        if !sizes.isEmpty { sizes.insert(.separator(), at: 0) }
+        for s in sizes { menu.insertItem(s, at: menu.index(of: sizesEnd)) }
+    }
+    func menuDidClose(_ menu: NSMenu) {
+        // Not at once: the slider's own action can still be on its way.
+        Task { @MainActor in sizes.forEach(menu.removeItem); sizes = [] }
+    }
+
+    private func row(_ view: some View) -> NSMenuItem {
         let host = NSHostingView(rootView: view)
         host.frame.size = host.fittingSize
         host.autoresizingMask = .width
@@ -87,6 +105,64 @@ final class MenuBarItem: NSObject {
 
     @objc private func open() { MainWindow.show() }
     @objc private func quit() { NSApp.terminate(nil) }
+}
+
+/// One screen's size. Takes effect when the slider is let go.
+struct MenuSize: View {
+    let display: DisplayInfo
+    let close: () -> Void
+    @State private var draft: DisplayMode?
+
+    var body: some View {
+        let control = AppState.shared.displays
+        if let now = control.currentSize(display) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(verbatim: display.name).lineLimit(1)
+                    Spacer(minLength: 24)
+                    Text(verbatim: (draft ?? now).title).monospacedDigit().foregroundStyle(.secondary)
+                }
+                MenuSlider(value: Double((draft ?? now).width), range: 960...Double(display.widest)) { draft = display.size(at: $0) } letGo: {
+                    let d = display.size(at: $0)
+                    close()
+                    if d != now { Task { await control.choose(display, mode: d) } }
+                }
+                if control.sizeRefused == display.key { Text("This screen didn't take that size.").font(.caption).foregroundStyle(.orange) }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 4)
+        }
+    }
+}
+
+/// AppKit's slider, which is made to work inside a menu.
+private struct MenuSlider: NSViewRepresentable {
+    let value: Double, range: ClosedRange<Double>
+    let moved: (Double) -> Void, letGo: (Double) -> Void
+
+    func makeNSView(context: Context) -> NSSlider {
+        let s = NSSlider(value: value, minValue: range.lowerBound, maxValue: range.upperBound, target: context.coordinator, action: #selector(Coordinator.act))
+        s.sendAction(on: [.leftMouseDown, .leftMouseDragged, .leftMouseUp])
+        s.setAccessibilityLabel(String(localized: "Resolution"))
+        return s
+    }
+    func updateNSView(_ s: NSSlider, context: Context) {
+        context.coordinator.slider = self
+        if !context.coordinator.held { s.doubleValue = value }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    @MainActor final class Coordinator: NSObject {
+        var slider: MenuSlider
+        var held = false
+        init(_ s: MenuSlider) { slider = s }
+        @objc func act(_ s: NSSlider) {
+            // A key or VoiceOver moves it without holding it.
+            held = [.leftMouseDown, .leftMouseDragged].contains(NSApp.currentEvent?.type)
+            slider.moved(s.doubleValue)
+            if !held { slider.letGo(s.doubleValue) }
+        }
+    }
 }
 
 struct MenuSwitch: View {

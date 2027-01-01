@@ -410,6 +410,8 @@ struct AppConfig: Codable, Equatable {
         lightingOn = try c.decodeIfPresent(Bool.self, forKey: .lightingOn) ?? d.lightingOn
         pictures = try c.decodeIfPresent([String: Picture].self, forKey: .pictures) ?? d.pictures
         scaling = try c.decodeIfPresent([String: Int].self, forKey: .scaling) ?? d.scaling
+        scalingHeight = try c.decodeIfPresent([String: Int].self, forKey: .scalingHeight) ?? d.scalingHeight
+        colourSignals = try c.decodeIfPresent([String: ColourSignal].self, forKey: .colourSignals) ?? d.colourSignals
         virtualScreens = try c.decodeIfPresent([VirtualScreen].self, forKey: .virtualScreens) ?? d.virtualScreens
         disconnectedScreens = try c.decodeIfPresent([UInt32].self, forKey: .disconnectedScreens) ?? d.disconnectedScreens
         brightnessKeys = try c.decodeIfPresent(Bool.self, forKey: .brightnessKeys) ?? d.brightnessKeys
@@ -436,8 +438,12 @@ struct AppConfig: Codable, Equatable {
     var lightingOn = true
     /// Picture per display (by UUID). Missing = as macOS shows it.
     var pictures: [String: Picture] = [:]
-    /// Custom scaling per display (by UUID): the width it looks like.
+    /// Sizes a display doesn't have itself (by UUID): the width it looks like.
     var scaling: [String: Int] = [:]
+    /// Its height, when that isn't in the panel's shape.
+    var scalingHeight: [String: Int] = [:]
+    /// How colour is sent to a display, where the user chose it. macOS goes back to its own choice at another size.
+    var colourSignals: [String: ColourSignal] = [:]
     var virtualScreens: [VirtualScreen] = []
     /// Screens Prism has disconnected right now, so the next launch can bring them back if this one is killed.
     var disconnectedScreens: [UInt32] = []
